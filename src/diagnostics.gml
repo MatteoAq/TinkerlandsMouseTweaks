@@ -1,7 +1,7 @@
 // Read-only diagnostics. No native input/slot writes; bounded in-memory history.
 function MT_DiagState() {
     return {enabled: true, ring: [], next: 0, count: 0, seq: 0, dropped: 0,
-        last: {}, errors: 0, exportError: "", exports: 0, faultSaved: false, tracePending: [], traceStarted: false, traceChars: 0, traceDropped: 0, traceError: "", traceLimit: 12000000};
+        last: {}, errors: 0, exportError: "", exports: 0, faultSaved: false, checkpointPending: false, cursorText: "not observed", tracePending: [], traceStarted: false, traceChars: 0, traceDropped: 0, traceError: "", traceLimit: 12000000};
 }
 
 function MT_DiagText(_value, _limit) {
@@ -33,19 +33,12 @@ function MT_DiagRecord(_s, _kind, _value, _distinct) {
 }
 
 function MT_DiagItemBody(_s, _item) {
-    var _out = MT_Describe(_item);
-    if (MT_ItemValid(_item)) {
-        var _affix = Item.GetProperty(_item, E_ITEM_DATA.affix);
-        var _data = Item.GetProperty(_item, E_ITEM_DATA.data);
-        var _affixText = "non-numeric";
-        if (is_numeric(_affix)) _affixText = string(_affix);
-        if (is_undefined(_affix)) _affixText = "undefined";
-        var _dataText = "scalar";
-        if (is_struct(_data)) _dataText = "struct";
-        if (is_array(_data)) _dataText = "array";
-        if (is_undefined(_data)) _dataText = "undefined";
-        _out += " affix=" + _affixText + " dataKind=" + _dataText;
-    }
+    if (is_undefined(_item)) return "undefined";
+    if (!MT_Map(_item)) return "not-item-map=" + string(_item);
+    var _out = "map=" + string(_item);
+    if (ds_map_exists(_item, 0)) _out += " id=" + string(ds_map_find_value(_item, 0));
+    if (ds_map_exists(_item, _s.quantityKey)) _out += " qty=" + string(ds_map_find_value(_item, _s.quantityKey));
+    if (ds_map_exists(_item, 6)) _out += " cap=" + string(ds_map_find_value(_item, 6));
     return _out;
 }
 
@@ -86,7 +79,7 @@ function MT_DiagSampleBody(_s, _phase) {
     _out += " focus=" + string(window_has_focus()) + " status=" + _s.status + " init=" + _s.initPhase + " route=" + _s.route + " gamepad=" + string(_s.gamepadBlocked) + " releaseGate=" + string(_s.gamepadRelease) + " owner=" + _s.compatOwner;
     _out += " mode=" + string(_s.mode) + " active=" + string(_s.active) + " pending=" + string(_s.pending) + " captured=" + string(_s.captured) + " spreadCaptured=" + string(_s.spreadCaptured) + " spreadCells=" + string(array_length(_s.spread)) + " lastSlot=" + _s.lastSlot;
     _out += " wheel=" + string(_s.wheel) + " queuedWheel=" + string(_s.wheelDirection) + " wheelOwner=" + string(_s.wheelOwnedFrame == _s.frame) + " hotbar=" + MT_HotbarSelection();
-    if (_s.ready && _s.initPhase == "ready") _out += " cursor=" + MT_DiagItem(_s, MT_Cursor(_s));
+    _out += " cursorObserved=" + _s.diag.cursorText;
     _out += " hover=" + (is_undefined(_s.hover) ? "none" : MT_DiagSlot(_s, _s.hover.slot));
     _out += " first=" + MT_DiagSlot(_s, _s.firstSlot) + " queued=" + MT_DiagSlot(_s, _s.queuedSlot) + " wheelSlot=" + MT_DiagSlot(_s, _s.wheelSlot);
     _out += " anchors=" + string(array_length(_s.anchors)) + " grids=" + string(array_length(_s.grids)) + " preThisFrame=" + string(_s.preFrame == _s.frame) + " drawThisFrame=" + string(_s.currentFrame == _s.frame);
@@ -137,7 +130,8 @@ function MT_DiagSnapshot(_s, _label) {
 }
 
 function MT_DiagNativeBody(_s, _name, _phase, _slot) {
-    MT_DiagRecord(_s, "native", _name + " " + _phase + " op=" + string(_s.operation) + " slot=" + MT_DiagSlot(_s, _slot) + " actual=" + MT_DiagItem(_s, MT_At(_slot)) + " cursor=" + MT_DiagItem(_s, MT_Cursor(_s)) + MT_DiagSignals(), false);
+    // Do not call game getters from diagnostic instrumentation. Gameplay result checks log actual deltas.
+    MT_DiagRecord(_s, "native", _name + " " + _phase + " op=" + string(_s.operation) + " slot=" + MT_DiagSlot(_s, _slot) + " cachedCursor=" + _s.diag.cursorText + MT_DiagSignals(), false);
 }
 
 function MT_DiagNative(_s, _name, _phase, _slot) {
@@ -166,7 +160,7 @@ function MT_DiagFlush(_s, _force) {
     if (array_length(_d.tracePending) == 0) return;
     if (!_force && (array_length(_d.tracePending) < 128 || _d.traceError != "")) return;
     var _out = "";
-    if (!_d.traceStarted) _out = "Mouse Tweaks 1.0.6 diagnostic trace" + chr(10);
+    if (!_d.traceStarted) _out = "Mouse Tweaks 1.0.7 diagnostic trace" + chr(10);
     var _written = 0;
     for (var _i = 0; _i < array_length(_d.tracePending); _i++) {
         var _line = _d.tracePending[_i] + chr(10);

@@ -160,7 +160,7 @@ let affixed=set(1,3,1,make(201,2,{affix:4}));context.MT_Collect(s,affixed);equal
 reset();held=make(201,10);let drop=set(1,0,1,make(201,2));check(context.MT_DropOne(s,drop));equal(q(held),9);equal(q(at(1,0,1)),3);check(context.MT_DropOne(s,drop));equal(q(at(1,0,1)),4);check(context.MT_DropOne(s,{c:1,i:1,j:1,item:undefined}));equal(q(at(1,1,1)),1);equal(total(201),12,'RMB conservation');
 reset(2);let wheel=set(2,0,0,make(201,5));set(1,0,0,make(201,3));context.MT_Wheel(s,wheel,-1);equal(q(at(2,0,0)),4);equal(q(at(1,0,0)),4);equal(held,undefined);equal(total(201),8,'wheel push conservation');context.MT_Wheel(s,{c:2,i:0,j:0,item:at(2,0,0)},1);equal(q(at(2,0,0)),5);equal(q(at(1,0,0)),3);equal(held,undefined);equal(total(201),8,'wheel pull conservation');
 reset();let recover=set(1,0,0,make(201,8));s.mode=1;s.pending=true;s.snapshot=context.MT_Snapshot(s);held=recover.item;set(1,0,0,undefined);check(context.MT_RecoverFirst(s),'native vanilla first pickup recovered');equal(held,undefined);equal(q(at(1,0,0)),8);check(s.firstSlot);context.MT_Visit(s,s.firstSlot);equal(q(at(1,0,1)),8);equal(total(201),8);
-reset();let hover=set(1,0,0,make(201,1));let mode=3;s.mode=mode;s.verifiedHover=[];s.hoverContainerFn=()=>1;s.hoverIFn=()=>0;s.hoverJFn=()=>0;s.inContainerFn=()=>true;globals.set('__CONTAINER_SURFACE_ITEM_QUEUE',{itemMap:hover.item,itemID:201});s.lastQueue=undefined;equal(context.MT_ResolveSlot(s).i,0);check(s.verifiedHover.includes(1));s.hoverIFn=()=>1;globals.delete('__CONTAINER_SURFACE_ITEM_QUEUE');let empty=context.MT_ResolveSlot(s);equal(empty.i,1);equal(empty.item,undefined);s.verifiedHover=[];equal(context.MT_ResolveSlot(s),undefined,'unverified empty slot is rejected');
+reset();let hover=set(1,0,0,make(201,1));let mode=3;s.mode=mode;s.verifiedHover=[];let hoverCalls=0;s.hoverContainerFn=()=>{hoverCalls++;throw Error('unsafe self');};s.hoverIFn=s.hoverJFn=s.inContainerFn=s.hoverContainerFn;globals.set('__CONTAINER_SURFACE_ITEM_QUEUE',{itemMap:hover.item,itemID:201});s.lastQueue=undefined;equal(context.MT_ResolveSlot(s).i,0);globals.delete('__CONTAINER_SURFACE_ITEM_QUEUE');equal(context.MT_ResolveSlot(s),undefined,'unverified empty slot is rejected');equal(hoverCalls,0,'unverified native hover API never invoked');
 reset();let initial=set(1,0,0,make(201,5));s.status='Inventory open';s.mode=1;s.ready=true;s.frame=22;s.pressFrame=22;s.x=25;s.y=30;s.hover={slot:initial,frame:21,x:25,y:30};context.window_has_focus=()=>true;context.mouse_check_button=()=>true;context.vk_alt=18;context.vk_control=17;context.keyboard_check=k=>k===16;context.mb_left=0;context.vk_shift=16;context.device_mouse_x_to_gui=()=>25;context.device_mouse_y_to_gui=()=>30;globals.set('__K_MENU_LEFT_CLICK_PRESSED',true);context.MT_PreDraw();equal(globals.get('__K_MENU_LEFT_CLICK_PRESSED'),false,'confirmed shift click captured');check(s.captured);equal(s.captureKey,context.MT_SlotKey(initial));
 reset();let part=set(1,0,0,make(201,10));set(1,0,1,make(201,995));s.pickupFn=(i,j,c)=>{let cur=at(c,i,j);if(held===undefined){held=cur;set(c,i,j,undefined);return;}if(cur===undefined){set(c,i,j,held);held=undefined;return;}if(context.MT_SameStack(cur,held)){let n=Math.min(999-q(cur),q(held));maps.get(cur).set(s.quantityKey,q(cur)+n);maps.get(held).set(s.quantityKey,q(held)-n);if(!q(held))held=undefined;}};drag(part);equal(q(at(1,0,1)),999,'partial merge');equal(q(at(1,1,1)),6,'remainder goes to opposite partition');equal(total(201),1005);equal(held,undefined);check(!s.stopped);
 reset(2);
@@ -191,7 +191,7 @@ for(let i=0;i<605;i++) context.MT_Log(s,`trace ${i}`);
 equal(s.report.length,600,'bounded trace');equal(s.discarded,5,'dropped line count');check(s.report[0].includes('trace 5'));
 context.MT_Reason(s,'test-rejection');context.MT_Reason(s,'test-rejection');equal(s.reasons['test-rejection'],2);
 let clipboard='';context.clipboard_set_text=v=>{clipboard=v;};s.initPhase='ready';context.MT_Report(s);
-check(clipboard.includes('Mouse Tweaks 1.0.6'));check(clipboard.includes('test-rejection=2'));
+check(clipboard.includes('Mouse Tweaks 1.0.7'));check(clipboard.includes('test-rejection=2'));
 check(clipboard.includes('Cursor map=') && clipboard.includes('qty=9 cap=999'));
 check(clipboard.includes('id=201 qty=37 cap=999'));check(clipboard.includes('id=202 qty=11 cap=999'));
 check(clipboard.includes('--- Trace ---'));check(clipboard.includes('discarded='));
@@ -287,7 +287,7 @@ console.log(`Seas of Fortune setup: ${cases} assertions passed`);
 const GUI=9000, RENDERER=9001, PRE=9002;
 context.objGUIIngameController=GUI;
 context.keyboard_check_pressed=()=>false;
-context.vk_f6=117;context.vk_f7=118;context.vk_f8=119;
+context.vk_f6=117;context.vk_f7=118;context.vk_f8=119;context.mouse_wheel_up=()=>false;context.mouse_wheel_down=()=>false;
 context.mouse_check_button=()=>false;
 context.window_has_focus=()=>true;
 context.file_exists=()=>false;
@@ -324,13 +324,13 @@ reset();held=make(201,10);s.mode=5;s.spreadCaptured=true;s.spreadQty=10;s.filter
 reset();held=make(201,10);s.mode=5;s.spreadCaptured=true;s.spreadQty=10;s.filter=held;let favSpread=set(1,0,1,make(201,4,{favorite:true}));context.MT_SpreadSelect(s,favSpread);equal(s.spread.length,0);context.MT_SpreadSelect(s,{c:1,i:1,j:1,item:undefined});set(1,1,1,make(202,3));check(!context.MT_SpreadCommit(s));equal(q(held),10);equal(q(at(1,1,1)),3);
 reset();set(1,0,1,make(201,8));context.MT_Wheel(s,{c:1,i:0,j:0,item:undefined},1);equal(q(at(1,0,0)),1);equal(q(at(1,0,1)),7);context.MT_Wheel(s,{c:1,i:0,j:0,item:at(1,0,0)},1);equal(q(at(1,0,0)),2);equal(q(at(1,0,1)),6);equal(total(201),8);context.MT_Wheel(s,{c:1,i:0,j:0,item:at(1,0,0)},-1);equal(q(at(1,0,0)),1);equal(q(at(1,0,1)),7);
 reset();held=make(201,12);s.mode=5;s.spreadCaptured=true;s.spreadQty=12;s.filter=held;context.MT_SpreadSelect(s,{c:1,i:0,j:1,item:undefined});let connected=true,down=true;s.gamepadFn=()=>connected;context.mouse_check_button=k=>k===0&&down;check(context.MT_GamepadBlocked(s));equal(s.mode,0);equal(s.spread.length,0);equal(q(held),12);connected=false;check(context.MT_GamepadBlocked(s));down=false;check(!context.MT_GamepadBlocked(s));check(!s.left);check(!s.gamepadRelease);
-let calls=[];let nav={anchor_add:(x,y)=>calls.push([x,y])};const original=nav.anchor_add;s.navFn=()=>nav;s.anchorUnavailable=false;s.frame=105;context.MT_BeginAnchors(s);check(nav.anchor_add!==original);nav.anchor_add(100,200);nav.anchor_add(140,200);equal(calls.length,2);equal(s.anchors.length,2);context.MT_EndAnchors(s);equal(nav.anchor_add,original);
+let calls=[];let nav={anchor_add:(x,y)=>calls.push([x,y])};const original=nav.anchor_add;let navCalls=0;s.navFn=()=>{navCalls++;return nav;};s.anchorUnavailable=false;s.frame=105;context.MT_BeginAnchors(s);equal(nav.anchor_add,original,'native instance method untouched');nav.anchor_add(100,200);nav.anchor_add(140,200);equal(calls.length,2);equal(s.anchors.length,0);equal(navCalls,0,'no call to unverified nav getter');context.MT_EndAnchors(s);equal(nav.anchor_add,original);
 reset();let points=[];for(let j=0;j<2;j++)for(let i=0;i<4;i++)points.push({x:100+i*40,y:200+j*40});let grids=context.MT_RectCandidates(points,4,2);equal(grids.length,1);s.gridKnown=[];s.grids=[];check(!context.MT_BindGrid(s,grids[0],1,1,undefined,100,200),'unverified geometry cannot intercept');let exact=set(1,0,1,make(201,4));check(context.MT_BindGrid(s,grids[0],1,1,exact,100,200));s.grids=[];check(context.MT_BindGrid(s,grids[0],1,1,undefined,140,200));let geom=context.MT_GridSlot(grids[0],140,200);equal(geom.i,1);equal(geom.j,1);equal(geom.item,undefined);check(!context.MT_BindGrid(s,grids[0],1,1,exact,140,200),'mismatch invalidates geometry');equal(s.gridKnown.length,0);
 console.log(`With spread, geometry, wheel and gamepad checks: ${cases} assertions passed`);
 
-reset();let staticCalls=[];let proto={anchor_add:(x,y)=>staticCalls.push([x,y])};let inherited=Object.create(proto);let savedStatic=proto.anchor_add;s.navFn=()=>inherited;s.anchorUnavailable=false;s.frame++;context.MT_BeginAnchors(s);check(proto.anchor_add!==savedStatic,'constructor static method intercepted');check(!Object.hasOwn(inherited,'anchor_add'),'no instance shadow');inherited.anchor_add(140,200);equal(staticCalls.length,1);equal(s.anchors.length,1);context.MT_EndAnchors(s);equal(proto.anchor_add,savedStatic,'static method restored');console.log(`Total ${cases} simulated assertions passed`);
+reset();let staticCalls=[];let proto={anchor_add:(x,y)=>staticCalls.push([x,y])};let inherited=Object.create(proto);let savedStatic=proto.anchor_add;s.navFn=()=>inherited;s.anchorUnavailable=false;s.frame++;context.MT_BeginAnchors(s);equal(proto.anchor_add,savedStatic,'constructor static method unchanged');check(!Object.hasOwn(inherited,'anchor_add'),'no instance shadow');inherited.anchor_add(140,200);equal(staticCalls.length,1);equal(s.anchors.length,0);context.MT_EndAnchors(s);equal(proto.anchor_add,savedStatic,'static method still unchanged');console.log(`Total ${cases} simulated assertions passed`);
 
-// Diagnostics must be observational, bounded, ordered and survive clipboard failure.
+// Diagnostics are a passive observer of already acquired values. No additional game calls.
 const dstate=context.MT_DiagState();s.diag=dstate;
 context.mouse_wheel_up=()=>true;context.mouse_wheel_down=()=>false;
 context.keyboard_check=()=>false;context.window_has_focus=()=>true;
@@ -338,12 +338,19 @@ context.mouse_check_button=()=>false;
 s.ready=true;s.initPhase='ready';s.status='Inventory open';s.frame=200;
 let nativeBefore=nativeCalls.length;
 let signalBefore=globals.get('__K_MENU_LEFT_CLICK_PRESSED');
+const oldPicked=s.pickedFn, oldItemGet=context.Item.GetProperty, oldGet=context.Container.GetItem;
+let reads=0; const noRead=()=>{reads++;throw Error('unexpected native getter');};
+s.pickedFn=noRead;context.Item.GetProperty=noRead;context.Container.GetItem=noRead;
 context.MT_DiagSample(s,'update-enter');
 check(dstate.ring.some(x=>x.includes('Up/Down=false/false/false/false/false/true/false')),'raw wheel up observed');
 check(dstate.ring.some(x=>x.includes('update-enter-signals')&&x.includes('__K_MENU_LEFT_CLICK_PRESSED=')),'native signals captured');
+context.MT_DiagNative(s,'pickup','before',{c:1,i:0,j:0,item:undefined});
+context.MT_DiagItem(s,make(201,3));
+equal(reads,0,'diagnostics do not call game getters');
 equal(dstate.errors,0,'input sampling successful');
 equal(nativeCalls.length,nativeBefore,'diagnostic sample does not mutate inventory');
 equal(globals.get('__K_MENU_LEFT_CLICK_PRESSED'),signalBefore,'diagnostic sample does not clear native signals');
+s.pickedFn=oldPicked;context.Item.GetProperty=oldItemGet;context.Container.GetItem=oldGet;
 context.mouse_wheel_up=()=>false;
 context.MT_DiagSample(s,'update-exit');let countBefore=dstate.count;
 context.MT_DiagSample(s,'update-exit');equal(dstate.count,countBefore,'unchanged sample deduplicated');
@@ -368,8 +375,6 @@ const report=outputFiles.get('MouseTweaks-diagnostics.txt');check(report.include
 const clipBackup=context.clipboard_set_text;context.clipboard_set_text=()=>{throw Error('clipboard locked');};context.MT_DiagExport(s,'header\n',true);check(dstate.exportError.includes('clipboard'));check(outputFiles.get('MouseTweaks-diagnostics.txt').includes('ring 4199'),'disk output survives clipboard failure');context.clipboard_set_text=clipBackup;
 const oldSeq=dstate.seq;dstate.enabled=false;context.MT_DiagSample(s,'paused');context.MT_DiagRecord(s,'paused','not recorded',false);equal(dstate.seq,oldSeq);
 console.log(`With diagnostic tracing, bounded buffers and export: ${cases} simulated assertions passed`);
-
-// Independent export sinks: file failure must not block copying, failed trace writes retain pending data.
 const oldOpen=context.file_text_open_write, oldAppend=context.file_text_open_append, oldWrite=context.file_text_write_string;
 dstate.enabled=true;
 context.MT_DiagRecord(s,'retry','record',false);
@@ -387,4 +392,9 @@ context.MT_DiagRecord(s,'write-retry','record',false);
 context.MT_DiagFlush(s,true);check(dstate.traceError.includes('write'));check(dstate.tracePending.some(x=>x.includes('write-retry record')));equal(handles.size,0,'failed write closes handle');
 context.file_text_write_string=oldWrite;
 context.MT_DiagFlush(s,true);equal(dstate.tracePending.length,0);
-console.log(`With I/O failure regressions: ${cases} simulated assertions passed`);
+// An event fault in a draw callback must not perform an inventory snapshot or open a file.
+let writes=0;const actualOpen=context.file_text_open_write;context.file_text_open_write=()=>{writes++;throw Error('draw I/O');};
+s.diag.faultSaved=false;s.diag.checkpointPending=false;s.mode=0;s.operation=0;
+context.MT_EventFault(s,'draw','test fault');check(s.diag.checkpointPending);equal(writes,0);context.file_text_open_write=actualOpen;
+check(!src.includes('variable_struct_set(_owner, "anchor_add"'),'no native method write anywhere in package');
+console.log(`With I/O failure and receiver safety regressions: ${cases} simulated assertions passed`);

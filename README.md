@@ -4,7 +4,7 @@ English | [Русский](README.ru.md)
 
 Inventory controls inspired by [Mouse Tweaks](https://github.com/YaLTeR/MouseTweaks) for Minecraft.
 
-**Target:** Seas of Fortune. Version 1.0.6 is experimental; gameplay verification is pending. No verified release yet.
+**Target:** Seas of Fortune. Version 1.0.7 is experimental; gameplay verification is pending. No verified release yet.
 
 ## Controls
 
@@ -19,7 +19,7 @@ Inventory controls inspired by [Mouse Tweaks](https://github.com/YaLTeR/MouseTwe
 
 Favorite items are excluded from automatic transfers. Alt retains its normal behavior. Mouse Tweaks gestures are disabled while a gamepad is connected.
 
-These controls describe the intended behavior; see the [validation status](docs/STATUS.md) for unverified or incomplete features.
+The 1.0.7 safety build temporarily disables even distribution and unverified empty-slot detection. These controls describe the intended behavior; see the [validation status](docs/STATUS.md) for unverified or incomplete features.
 
 ## Installation
 

@@ -37,3 +37,7 @@ Static symbol checks do not prove all native argument contracts, GUI event order
 `get_gamepad` returns `__GAMEPADNAV`. The constructor registers the static `anchor_add` method (constructor at `0x147D1F720`, implementation at `0x147D19B00`). The wrapper checks the constructor static struct before falling back to instance fields, and restores the original method after GUI drawing. A separate pre-GUI instance brackets native drawing with the existing post-GUI instance. Grid matching still requires an occupied native tooltip slot for validation. Unknown and ambiguous grids are not intercepted. The crafting controller no longer blocks ordinary inventory gestures; a separate recipe input grid has not been verified.
 
 F8 reports hook installations, actual anchor calls, confirmed layouts and pre-GUI instance status. Runtime behavior of the wrapper and these drawing callbacks is not verified in the Windows game.
+
+## 1.0.7 safety changes
+
+The navigation-method replacement described above is historical and has been removed. The native hover getters are not invoked until their receiver and argument contracts can be established. Their asset indices may be logged for identification only. Geometry-dependent distribution is disabled. Symbol existence alone does not establish a callable method or its instance context.

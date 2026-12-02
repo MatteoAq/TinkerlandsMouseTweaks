@@ -28,73 +28,21 @@ function MT_GamepadBlocked(_s) {
     return false;
 }
 
-function MT_AnchorProxy(_x, _y) {
-    var _s = MT_State();
-    if (_s.anchorCapture && is_numeric(_x) && is_numeric(_y) && array_length(_s.anchors) < 1200) {
-        array_push(_s.anchors, {x: _x, y: _y});
-        _s.anchorCalls += 1;
-    }
-    var _original = _s.anchorOriginal;
-    if (!is_undefined(_original)) return _original(_x, _y);
-    return undefined;
-}
-
-function MT_AnchorOwner(_nav) {
-    if (!is_struct(_nav)) return undefined;
-    try {
-        var _static = static_get(_nav);
-        if (is_struct(_static) && variable_struct_exists(_static, "anchor_add")) return _static;
-    } catch (_e) { MT_Reason(MT_State(), "anchor-static-unavailable"); }
-    if (variable_struct_exists(_nav, "anchor_add")) return _nav;
-    return undefined;
-}
-
+// Do not replace native methods: the GMLive function does not preserve the YYC receiver.
 function MT_EndAnchors(_s) {
     _s.anchorCapture = false;
-    if (is_struct(_s.anchorOwner) && variable_struct_exists(_s.anchorOwner, "anchor_add")) {
-        if (variable_struct_get(_s.anchorOwner, "anchor_add") == _s.anchorProxy) variable_struct_set(_s.anchorOwner, "anchor_add", _s.anchorSaved);
-    }
-    if (_s.anchorFrame == _s.frame && _s.anchorLastCount != array_length(_s.anchors)) {
-        _s.anchorLastCount = array_length(_s.anchors);
-        MT_Log(_s, "Native anchor calls in GUI pass=" + string(_s.anchorLastCount));
-    }
     _s.anchorNav = undefined;
     _s.anchorOwner = undefined;
     _s.anchorProxy = undefined;
-}
-
-function MT_InstallAnchorHook(_s, _nav, _owner) {
-    var _original = _nav.anchor_add;
-    var _saved = variable_struct_get(_owner, "anchor_add");
-    if (!is_callable(_original)) return MT_Reason(_s, "anchor-original-not-callable");
-    var _proxy = MT_AnchorProxy;
-    if (!is_callable(_proxy)) return MT_Reason(_s, "anchor-proxy-not-callable");
-    _s.anchorNav = _nav;
-    _s.anchorOwner = _owner;
-    _s.anchorOriginal = _original;
-    _s.anchorSaved = _saved;
-    _s.anchorProxy = _proxy;
-    variable_struct_set(_owner, "anchor_add", _proxy);
-    if (variable_struct_get(_owner, "anchor_add") != _proxy) {
-        MT_EndAnchors(_s);
-        return MT_Reason(_s, "anchor-install-rejected");
-    }
-    _s.anchorCapture = true;
-    _s.anchorFrame = _s.frame;
-    _s.anchorInstalls += 1;
-    if (_s.anchorInstalls == 1) MT_Log(_s, "Native anchor method hooked on " + (_owner == _nav ? "instance" : "constructor static struct"));
-    return true;
+    _s.anchorOriginal = undefined;
+    _s.anchorSaved = undefined;
 }
 
 function MT_BeginAnchors(_s) {
-    if (_s.anchorCapture && _s.anchorFrame == _s.frame) return;
     MT_EndAnchors(_s);
     _s.anchors = [];
-    if (_s.anchorUnavailable || is_undefined(_s.navFn)) return;
-    var _nav = _s.navFn();
-    var _owner = MT_AnchorOwner(_nav);
-    if (is_undefined(_owner)) { MT_Reason(_s, "anchor-owner-unavailable"); return; }
-    MT_InstallAnchorHook(_s, _nav, _owner);
+    _s.anchorFrame = -1;
+    _s.anchorUnavailable = true;
 }
 
 function MT_AnchorNear(_points, _x, _y) {
