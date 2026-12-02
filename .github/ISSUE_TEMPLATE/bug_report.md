@@ -1,27 +1,18 @@
 ---
 name: Bug report (English)
-about: Report a problem with Mouse Tweaks
-title: ''
-labels: ''
-assignees: ''
+about: Report a bug
 ---
 
-### Versions
-- Tinkerlands version / Steam build:
-- Mouse Tweaks version:
-- Other installed mods and versions:
-- Single-player / multiplayer (host or client):
+- Game version / Steam build:
+- Mod version:
+- Other mods:
 
 ### Steps to reproduce
-1.
-2.
-3.
 
-### Expected behavior
+### Expected result
 
-### Actual behavior
+### Actual result
 
-### Diagnostic report
-Press F7 before reproducing the issue and F8 afterward. Paste the report below (remove personal information).
+### Log (F8)
 
-### Screenshots or video (optional)
+Screenshots or video if available.

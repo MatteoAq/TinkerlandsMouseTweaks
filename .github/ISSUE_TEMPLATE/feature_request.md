@@ -1,13 +1,8 @@
 ---
 name: Feature request / Предложение
-about: Suggest an improvement / Предложить улучшение
-title: ''
-labels: ''
-assignees: ''
+about: Suggest a feature / Предложить функцию
 ---
 
-### Feature / Возможность
+### Suggestion / Предложение
 
-### Use case / Сценарий использования
-
-### Expected behavior / Ожидаемое поведение
+### Use case / Для чего нужно

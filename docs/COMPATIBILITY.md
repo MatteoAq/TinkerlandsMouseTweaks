@@ -1,28 +1,32 @@
 # Compatibility
 
-**English** · [Русский](COMPATIBILITY.ru.md) · [Home](../README.md)
+English | [Русский](COMPATIBILITY.ru.md) | [README](../README.md)
 
-## Game builds
+## Game versions
 
-Version 1.0.0 was developed against the earlier stable and global Playtest builds. Shift-drag and wheel transfer were tested in earlier Playtest versions of the mod. The Seas of Fortune release, the 1.0.0 candidate itself, and simultaneous use with other mods still require in-game validation.
+- Earlier Playtest: Shift-drag and wheel transfers tested.
+- Version 1.0.0: automated tests only.
+- Seas of Fortune: not tested.
 
-The native game mod loader is used. No replacement game files or additional DLLs are needed.
+## Other mods
 
-## Optional integrations
+Optional integrations in 1.0.0. Not tested together in-game.
 
-| Mod | Behavior implemented in 1.0.0 |
+| Mod | Behavior |
 | --- | --- |
-| [Just Enough Items](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems) | Its catalog owns pointer input in its area. Mouse Tweaks suspends gestures while recipe or settings dialogs are open. |
-| [Better Organizer](https://github.com/telles0808/Tinkerlands-Mods/tree/main/mods/BO) | Sorting and filter controls take priority. Manual transfers do not change its filters. |
-| [SiRan's QoL](https://github.com/SiRanOvO/TinkerlandsQualityOfLife) | Optional Mod Settings API v1 provider; yields to Target Reforge while its panel owns input or reforging is active. |
-| [Chest Network](https://github.com/LOTARLMEN/tinkerlands-mods/tree/main/mods/chest-network) | Yields to the active network storage interface. Does not add Mouse Tweaks gestures to the virtual grid. |
-| [ModList](https://github.com/SiRanOvO/TinkerlandsModList) | Read-only recognition of disabled mods. |
-| [Storage Items](https://github.com/Lancerichy/Lancerichy_Tinkerlands_mods/tree/main/storage_items) | Uses the existing native chest handler. |
+| [JEI](https://github.com/SiRanOvO/TinkerlandsJustEnoughItems) | JEI handles its own controls. Gestures pause while its recipe or settings window is open. |
+| [Better Organizer](https://github.com/telles0808/Tinkerlands-Mods/tree/main/mods/BO) | Sorting and filter buttons take priority. |
+| [SiRan's QoL](https://github.com/SiRanOvO/TinkerlandsQualityOfLife) | Mod Settings tab; pauses during automatic reforging or interaction with its panel. |
+| [Chest Network](https://github.com/LOTARLMEN/tinkerlands-mods/tree/main/mods/chest-network) | Uses Chest Network's controls while its storage window is active. |
+| [ModList](https://github.com/SiRanOvO/TinkerlandsModList) | Checks whether mods are enabled. |
+| [Storage Items](https://github.com/Lancerichy/Lancerichy_Tinkerlands_mods/tree/main/storage_items) | Uses standard chest handling. |
 
-All integrations are optional and were checked against simulated APIs, not jointly tested in the game. Third-party sources were consulted as interface references; their code and assets are not bundled.
+## Known limitations
 
-## Current limitations
+- Multiplayer is disabled.
+- Right-drag into empty special slots is incomplete.
+- Automatic insertion into some station inputs and endless storage are incomplete.
+- Wheel transfers with an item on the cursor are not fully supported.
+- Collecting and distributing items still need in-game testing.
 
-Empty special slots, automated insertion into some station inputs, endless storage, wheel transfers while carrying an item, and multiplayer require further implementation or validation. Merchant purchases, item destruction and crafting output are not treated as ordinary transfers.
-
-If a conflict occurs, report it with the game build, mod versions and an F8 diagnostic report. See [bug reports](https://github.com/MatteoAq/TinkerlandsMouseTweaks/issues/new/choose).
+Purchases, crafting outputs and item deletion are excluded from automatic transfers.
