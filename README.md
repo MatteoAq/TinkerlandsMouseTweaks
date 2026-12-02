@@ -4,7 +4,7 @@ English | [Русский](README.ru.md)
 
 Inventory controls inspired by [Mouse Tweaks](https://github.com/YaLTeR/MouseTweaks) for Minecraft.
 
-**Target:** Seas of Fortune. Version 1.0.5 is experimental; gameplay verification is pending. No verified release yet.
+**Target:** Seas of Fortune. Version 1.0.6 is experimental; gameplay verification is pending. No verified release yet.
 
 ## Controls
 

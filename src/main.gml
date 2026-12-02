@@ -1070,7 +1070,7 @@ function MT_ReportSnapshot(_s) {
 }
 
 function MT_Report(_s, _copy = true) {
-    var _out = "Mouse Tweaks 1.0.5" + chr(10) + "Status: " + _s.status + chr(10);
+    var _out = "Mouse Tweaks 1.0.6" + chr(10) + "Status: " + _s.status + chr(10);
     _out += "Init=" + _s.initPhase + " ready=" + string(_s.ready) + " stopped=" + string(_s.stopped) + " attempts=" + string(_s.initAttempts) + " loadEvents=" + string(_s.loadEvents) + " worldEvents=" + string(_s.worldEvents) + " renderer=" + string(_s.renderer) + chr(10);
     _out += "Compatibility owner=" + _s.compatOwner + " delegations=" + string(_s.compatDelegations) + " QoL settings=" + string(_s.compatSettings) + chr(10);
     try { _out += MT_CompatReport() + chr(10); } catch (_e) { _out += "Compatibility detection unavailable" + chr(10); }
@@ -1385,7 +1385,7 @@ function MT_UpdateBody(_s) {
 
 function MT_BootTrace(_s, _message) {
     MT_Log(_s, "Init: " + _message);
-    var _line = "[Mouse Tweaks 1.0.5] " + _message;
+    var _line = "[Mouse Tweaks 1.0.6] " + _message;
     var _file = -1;
     try {
         show_debug_message(_line);

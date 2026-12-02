@@ -191,7 +191,7 @@ for(let i=0;i<605;i++) context.MT_Log(s,`trace ${i}`);
 equal(s.report.length,600,'bounded trace');equal(s.discarded,5,'dropped line count');check(s.report[0].includes('trace 5'));
 context.MT_Reason(s,'test-rejection');context.MT_Reason(s,'test-rejection');equal(s.reasons['test-rejection'],2);
 let clipboard='';context.clipboard_set_text=v=>{clipboard=v;};s.initPhase='ready';context.MT_Report(s);
-check(clipboard.includes('Mouse Tweaks 1.0.5'));check(clipboard.includes('test-rejection=2'));
+check(clipboard.includes('Mouse Tweaks 1.0.6'));check(clipboard.includes('test-rejection=2'));
 check(clipboard.includes('Cursor map=') && clipboard.includes('qty=9 cap=999'));
 check(clipboard.includes('id=201 qty=37 cap=999'));check(clipboard.includes('id=202 qty=11 cap=999'));
 check(clipboard.includes('--- Trace ---'));check(clipboard.includes('discarded='));
@@ -368,3 +368,23 @@ const report=outputFiles.get('MouseTweaks-diagnostics.txt');check(report.include
 const clipBackup=context.clipboard_set_text;context.clipboard_set_text=()=>{throw Error('clipboard locked');};context.MT_DiagExport(s,'header\n',true);check(dstate.exportError.includes('clipboard'));check(outputFiles.get('MouseTweaks-diagnostics.txt').includes('ring 4199'),'disk output survives clipboard failure');context.clipboard_set_text=clipBackup;
 const oldSeq=dstate.seq;dstate.enabled=false;context.MT_DiagSample(s,'paused');context.MT_DiagRecord(s,'paused','not recorded',false);equal(dstate.seq,oldSeq);
 console.log(`With diagnostic tracing, bounded buffers and export: ${cases} simulated assertions passed`);
+
+// Independent export sinks: file failure must not block copying, failed trace writes retain pending data.
+const oldOpen=context.file_text_open_write, oldAppend=context.file_text_open_append, oldWrite=context.file_text_write_string;
+dstate.enabled=true;
+context.MT_DiagRecord(s,'retry','record',false);
+context.file_text_open_append=()=>-1;
+context.MT_DiagFlush(s,true);
+check(dstate.traceError.includes('open'));check(dstate.tracePending.some(x=>x.includes('retry record')),'trace retained on failed open');
+context.file_text_open_append=oldAppend;
+context.MT_DiagFlush(s,true);equal(dstate.traceError,'');equal(dstate.tracePending.length,0);
+context.file_text_open_write=()=>-1;
+context.MT_DiagExport(s,'header\n',true);
+check(dstate.exportError.includes('open'));check(clipboard.includes('ring 4199'),'clipboard survives file open failure');
+context.file_text_open_write=oldOpen;
+context.file_text_write_string=()=>{throw Error('disk write failed');};
+context.MT_DiagRecord(s,'write-retry','record',false);
+context.MT_DiagFlush(s,true);check(dstate.traceError.includes('write'));check(dstate.tracePending.some(x=>x.includes('write-retry record')));equal(handles.size,0,'failed write closes handle');
+context.file_text_write_string=oldWrite;
+context.MT_DiagFlush(s,true);equal(dstate.tracePending.length,0);
+console.log(`With I/O failure regressions: ${cases} simulated assertions passed`);

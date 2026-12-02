@@ -1,17 +1,17 @@
 # Development status
 
-Baseline: 1.0.5 (diagnostic build), targeting Seas of Fortune. The source and test harness are available; this is not a verified gameplay release.
+Baseline: 1.0.6 (diagnostic compatibility build), targeting Seas of Fortune. The source and test harness are available; this is not a verified gameplay release.
 
 | Check | Status |
 | --- | --- |
 | Static game interface audit | 20 native symbols and 32 GUI object names found on the audited build |
-| Mock routing and lifecycle assertions | 589 passed (565 baseline + 24 diagnostic assertions) |
+| Mock routing and lifecycle assertions | 599 passed (565 baseline + 24 diagnostic assertions + 10 I/O failure assertions) |
 | Package encoding and integrity | Passed |
 | Actual Apollo load, gameplay, test-world loading, third-party compatibility | Not run |
 
 ## Diagnostic capture
 
-1.0.5 adds bounded input, GUI, slot and transfer tracing, file checkpoints and clipboard export. It does not claim to fix the unverified gesture mechanisms. See [diagnostics](DIAGNOSTICS.md). Runtime instrumentation and overhead have not been verified in Apollo.
+1.0.6 retains bounded input, GUI, slot and transfer tracing, file checkpoints and clipboard export. It does not claim to fix the unverified gesture mechanisms. See [diagnostics](DIAGNOSTICS.md). A game startup parse failure was reported for 1.0.5 at the first complex diagnostic try block. 1.0.6 simplifies diagnostic syntax and file handling; actual parser acceptance, runtime instrumentation and overhead have not been verified in Apollo.
 
 ## Known limitations
 
