@@ -11,3 +11,17 @@ MouseTweaks.ini
 *.exe
 *.dll
 data.win
+
+# Local game installations, external test assets and recordings
+/game/
+/fixtures/
+/external/
+/local/
+*.mp4
+*.mkv
+*.7z
+*.zip
+*.mp3
+*.wav
+*.player.bak
+*.tsav.bak

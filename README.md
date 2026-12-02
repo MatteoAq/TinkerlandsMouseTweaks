@@ -35,3 +35,7 @@ Edit `MouseTweaks.ini` with the game closed, or use Mod Settings if SiRan's QoL 
 F7 adds a marker to the log. F8 copies the report.
 
 [Report a bug](https://github.com/MatteoAq/TinkerlandsMouseTweaks/issues/new/choose) (English or Russian).
+
+## Development
+
+Build the mod from source with `python build.py` (Python 3). Run the simulated routing tests with `node tests/routing.js` (Node.js). See [current validation status](docs/STATUS.md) and [interface audit](docs/INTERFACES.md). Game binaries are not included.

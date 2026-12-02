@@ -35,3 +35,7 @@
 F7 добавляет метку в журнал. F8 копирует отчёт.
 
 [Сообщить об ошибке](https://github.com/MatteoAq/TinkerlandsMouseTweaks/issues/new/choose) (на русском или английском).
+
+## Разработка
+
+Сборка из исходников: `python build.py` (Python 3). Симулированные тесты: `node tests/routing.js` (Node.js). См. [статус проверок](docs/STATUS.md), [аудит интерфейсов](docs/INTERFACES.md) и [матрицу игровых тестов](docs/TEST_MATRIX.ru.md). Файлы игры в репозиторий не входят.
