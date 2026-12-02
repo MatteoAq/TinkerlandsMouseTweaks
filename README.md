@@ -4,7 +4,7 @@ English | [Русский](README.ru.md)
 
 Inventory controls inspired by [Mouse Tweaks](https://github.com/YaLTeR/MouseTweaks) for Minecraft.
 
-**Game version:** Seas of Fortune support is pending. No downloads yet.
+**Target:** Seas of Fortune. Version 1.0.4 is experimental; gameplay verification is pending. No verified release yet.
 
 ## Controls
 
@@ -12,15 +12,18 @@ Inventory controls inspired by [Mouse Tweaks](https://github.com/YaLTeR/MouseTwe
 | --- | --- |
 | Shift + left drag | Move stacks between containers or between the hotbar and inventory. |
 | Shift + left drag with an item on the cursor | Move matching stacks. |
-| Left drag with an item on the cursor | Collect matching items. |
+| Left drag starting with an empty cursor | Collect matching items. |
+| Left drag starting with an item on the cursor | Distribute items evenly across eligible slots. |
 | Right drag | Place one item per slot. |
 | Scroll up / down | Pull / push one item. |
 
-Favorite items are excluded from automatic transfers. Alt works as usual.
+Favorite items are excluded from automatic transfers. Alt retains its normal behavior. Mouse Tweaks gestures are disabled while a gamepad is connected.
+
+These controls describe the intended behavior; see the [validation status](docs/STATUS.md) for unverified or incomplete features.
 
 ## Installation
 
-Download the ZIP from [Releases](https://github.com/MatteoAq/TinkerlandsMouseTweaks/releases) and place it in the game's `mods` folder without extracting it. Remove any older version first.
+Build the experimental ZIP from source (see below) and place it in the game's `mods` folder without extracting it. Verified releases will be available from [Releases](https://github.com/MatteoAq/TinkerlandsMouseTweaks/releases). Remove any older version first.
 
 No dependencies.
 

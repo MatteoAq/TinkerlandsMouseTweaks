@@ -6,11 +6,11 @@ English | [Русский](COMPATIBILITY.ru.md) | [README](../README.md)
 
 - Earlier Playtest: Shift-drag and wheel transfers tested.
 - Version 1.0.0: automated tests only.
-- Seas of Fortune: not tested.
+- Seas of Fortune / 1.0.4: static audit and simulation only; live gameplay not verified. Earlier game builds are not supported by 1.0.4.
 
 ## Other mods
 
-Optional integrations in 1.0.0. Not tested together in-game.
+Optional integration adapters are retained in 1.0.4. Not tested together in-game.
 
 | Mod | Behavior |
 | --- | --- |
