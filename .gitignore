@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+/dist/
+/build/
+MouseTweaks_*.zip
+MouseTweaks.ini
+*.log
+*.jsonl
+*.player
+*.tsav
+*.exe
+*.dll
+data.win
