@@ -21,7 +21,7 @@ const context = {
   instance_find:o=>objects.get(o)??-4,
   is_undefined:v=>v===undefined, is_numeric:v=>typeof v==='number', is_array:Array.isArray, is_struct:v=>v!==null&&typeof v==='object'&&!Array.isArray(v),
   ds_exists:v=>maps.has(v)||containers.has(v), ds_map_exists:(v,k)=>maps.get(v)?.has(k)??false, ds_map_find_value:(v,k)=>maps.get(v)?.get(k),
-  array_length:a=>a.length, array_push:(a,v)=>a.push(v), array_delete:(a,i,n)=>a.splice(i,n), string:String, chr:String.fromCharCode, abs:Math.abs, floor:Math.floor, json_stringify:JSON.stringify,
+  array_length:a=>a.length, array_push:(a,v)=>a.push(v), array_delete:(a,i,n)=>a.splice(i,n), string:String, string_length:s=>s.length, string_copy:(s,i,n)=>s.slice(i-1,i-1+n), chr:String.fromCharCode, abs:Math.abs, floor:Math.floor, json_stringify:JSON.stringify,
   static_get:o=>Object.getPrototypeOf(o),
   variable_struct_exists:(o,k)=>Object.hasOwn(o,k), variable_struct_get:(o,k)=>o[k], variable_struct_set:(o,k,v)=>o[k]=v,
   Container:{Exists:c=>containers.has(c),GetItem:(c,i,j)=>containers.get(c)?.[j]?.[i]},
@@ -29,7 +29,7 @@ const context = {
   ModInstance:{Find:()=>-4,Exists:()=>false}, asset_get_index:()=>-1, is_callable:f=>typeof f==='function', is_method:f=>typeof f==='function', method_call:(f,args)=>f(...args), script_execute_ext:(f,args)=>f(...args), device_mouse_x_to_gui:()=>500,device_mouse_y_to_gui:()=>500,display_get_gui_width:()=>1920,display_get_gui_height:()=>1080, min:Math.min,max:Math.max, mouse_check_button:()=>false,mb_left:0,mb_right:1,
   OnModLoad:f=>hooks.load=f,OnWorldGenerationEnd:f=>hooks.world=f,OnModUpdate:f=>hooks.update=f,OnModDrawEnd:f=>hooks.drawEnd=f
 };
-const src=(fs.readFileSync(path.join(__dirname,'../src/compat.gml'),'utf8')+"\n"+fs.readFileSync(path.join(__dirname,'../src/geometry.gml'),'utf8')+"\n"+fs.readFileSync(path.join(__dirname,'../src/main.gml'),'utf8')).replace(/([_a-zA-Z][_a-zA-Z0-9]*)\[\?\s*(\d+)\]/g,'ds_map_find_value($1,$2)');
+const src=(fs.readFileSync(path.join(__dirname,'../src/diagnostics.gml'),'utf8')+"\n"+fs.readFileSync(path.join(__dirname,'../src/compat.gml'),'utf8')+"\n"+fs.readFileSync(path.join(__dirname,'../src/geometry.gml'),'utf8')+"\n"+fs.readFileSync(path.join(__dirname,'../src/main.gml'),'utf8')).replace(/([_a-zA-Z][_a-zA-Z0-9]*)\[\?\s*(\d+)\]/g,'ds_map_find_value($1,$2)');
 vm.createContext(context);vm.runInContext(src.replace(/\bmod\b/g, '%'),context);
 const s=context.MT_State();
 Object.assign(s,{openFn:c=>opened.has(c), chestFn:()=>chest, widthFn:c=>containers.get(c)[0].length,heightFn:c=>containers.get(c).length,bankObject:10,storageObject:11,npcObject:12,modalObjects:[12,13],coinFn:id=>[173,174,175,807].includes(id),forbiddenIdsFn:c=>c===4?[9]:[],forbiddenTypesFn:c=>c===4?['Quest']:[],moveFn:(m,d)=>{nativeCalls.push(['move',m,d]);for(const rows of containers.values())for(const row of rows){let i=row.indexOf(m);if(i!==-1)row[i]=undefined;}containers.get(d)[0].push(m);},equipFn:m=>{nativeCalls.push(['equip',m]);if(maps.get(m).get('type')!=='Head')return;for(const row of containers.get(1)){let i=row.indexOf(m);if(i!==-1)row[i]=undefined;}containers.get(5)[0].push(m);}});
@@ -191,7 +191,7 @@ for(let i=0;i<605;i++) context.MT_Log(s,`trace ${i}`);
 equal(s.report.length,600,'bounded trace');equal(s.discarded,5,'dropped line count');check(s.report[0].includes('trace 5'));
 context.MT_Reason(s,'test-rejection');context.MT_Reason(s,'test-rejection');equal(s.reasons['test-rejection'],2);
 let clipboard='';context.clipboard_set_text=v=>{clipboard=v;};s.initPhase='ready';context.MT_Report(s);
-check(clipboard.includes('Mouse Tweaks 1.0.4'));check(clipboard.includes('test-rejection=2'));
+check(clipboard.includes('Mouse Tweaks 1.0.5'));check(clipboard.includes('test-rejection=2'));
 check(clipboard.includes('Cursor map=') && clipboard.includes('qty=9 cap=999'));
 check(clipboard.includes('id=201 qty=37 cap=999'));check(clipboard.includes('id=202 qty=11 cap=999'));
 check(clipboard.includes('--- Trace ---'));check(clipboard.includes('discarded='));
@@ -287,7 +287,7 @@ console.log(`Seas of Fortune setup: ${cases} assertions passed`);
 const GUI=9000, RENDERER=9001, PRE=9002;
 context.objGUIIngameController=GUI;
 context.keyboard_check_pressed=()=>false;
-context.vk_f7=118;context.vk_f8=119;
+context.vk_f6=117;context.vk_f7=118;context.vk_f8=119;
 context.mouse_check_button=()=>false;
 context.window_has_focus=()=>true;
 context.file_exists=()=>false;
@@ -329,3 +329,42 @@ reset();let points=[];for(let j=0;j<2;j++)for(let i=0;i<4;i++)points.push({x:100
 console.log(`With spread, geometry, wheel and gamepad checks: ${cases} assertions passed`);
 
 reset();let staticCalls=[];let proto={anchor_add:(x,y)=>staticCalls.push([x,y])};let inherited=Object.create(proto);let savedStatic=proto.anchor_add;s.navFn=()=>inherited;s.anchorUnavailable=false;s.frame++;context.MT_BeginAnchors(s);check(proto.anchor_add!==savedStatic,'constructor static method intercepted');check(!Object.hasOwn(inherited,'anchor_add'),'no instance shadow');inherited.anchor_add(140,200);equal(staticCalls.length,1);equal(s.anchors.length,1);context.MT_EndAnchors(s);equal(proto.anchor_add,savedStatic,'static method restored');console.log(`Total ${cases} simulated assertions passed`);
+
+// Diagnostics must be observational, bounded, ordered and survive clipboard failure.
+const dstate=context.MT_DiagState();s.diag=dstate;
+context.mouse_wheel_up=()=>true;context.mouse_wheel_down=()=>false;
+context.keyboard_check=()=>false;context.window_has_focus=()=>true;
+context.mouse_check_button=()=>false;
+s.ready=true;s.initPhase='ready';s.status='Inventory open';s.frame=200;
+let nativeBefore=nativeCalls.length;
+let signalBefore=globals.get('__K_MENU_LEFT_CLICK_PRESSED');
+context.MT_DiagSample(s,'update-enter');
+check(dstate.ring.some(x=>x.includes('Up/Down=false/false/false/false/false/true/false')),'raw wheel up observed');
+check(dstate.ring.some(x=>x.includes('update-enter-signals')&&x.includes('__K_MENU_LEFT_CLICK_PRESSED=')),'native signals captured');
+equal(dstate.errors,0,'input sampling successful');
+equal(nativeCalls.length,nativeBefore,'diagnostic sample does not mutate inventory');
+equal(globals.get('__K_MENU_LEFT_CLICK_PRESSED'),signalBefore,'diagnostic sample does not clear native signals');
+context.mouse_wheel_up=()=>false;
+context.MT_DiagSample(s,'update-exit');let countBefore=dstate.count;
+context.MT_DiagSample(s,'update-exit');equal(dstate.count,countBefore,'unchanged sample deduplicated');
+context.MT_DiagRecord(s,'distinct','x',true);let distinctCount=dstate.count;
+context.MT_DiagRecord(s,'distinct','x',true);equal(dstate.count,distinctCount);
+context.MT_DiagRecord(s,'distinct','x',false);equal(dstate.count,distinctCount+1,'repeated discrete event retained');
+context.MT_DiagRecord(s,'long','x'.repeat(5000),false);check(dstate.ring.at(-1).includes('[truncated]'));
+let outputFiles=new Map(),fileCounter=0,handles=new Map();
+context.file_text_open_write=name=>{outputFiles.set(name,'');handles.set(++fileCounter,name);return fileCounter;};
+context.file_text_open_append=name=>{if(!outputFiles.has(name))outputFiles.set(name,'');handles.set(++fileCounter,name);return fileCounter;};
+context.file_text_write_string=(h,v)=>{const n=handles.get(h);outputFiles.set(n,outputFiles.get(n)+v);};
+context.file_text_close=h=>handles.delete(h);
+context.MT_DiagFlush(s,true);check(outputFiles.get('MouseTweaks-trace.txt').includes('update-enter'));equal(dstate.tracePending.length,0);
+const firstTrace=outputFiles.get('MouseTweaks-trace.txt');
+context.MT_DiagRecord(s,'later','entry',false);context.MT_DiagFlush(s,true);
+check(outputFiles.get('MouseTweaks-trace.txt').startsWith(firstTrace),'trace appends instead of overwriting');
+check(outputFiles.get('MouseTweaks-trace.txt').includes('later entry'));
+for(let i=0;i<4200;i++)context.MT_DiagRecord(s,'ring',String(i),false);
+equal(dstate.count,4096);check(dstate.dropped>0);check(dstate.tracePending.length<=512);
+context.MT_DiagExport(s,'header\n',true);
+const report=outputFiles.get('MouseTweaks-diagnostics.txt');check(report.includes('Detailed diagnostic v1'));check(report.includes('ring 4199'));check(!report.includes('] ring 0\n'));check(report.indexOf('] ring 200\n')<report.indexOf('] ring 4199\n'),'chronological ring export');check(clipboard.includes('ring 4199'));
+const clipBackup=context.clipboard_set_text;context.clipboard_set_text=()=>{throw Error('clipboard locked');};context.MT_DiagExport(s,'header\n',true);check(dstate.exportError.includes('clipboard'));check(outputFiles.get('MouseTweaks-diagnostics.txt').includes('ring 4199'),'disk output survives clipboard failure');context.clipboard_set_text=clipBackup;
+const oldSeq=dstate.seq;dstate.enabled=false;context.MT_DiagSample(s,'paused');context.MT_DiagRecord(s,'paused','not recorded',false);equal(dstate.seq,oldSeq);
+console.log(`With diagnostic tracing, bounded buffers and export: ${cases} simulated assertions passed`);

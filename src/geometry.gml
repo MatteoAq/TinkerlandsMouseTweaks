@@ -312,6 +312,7 @@ function MT_SpreadSelect(_s, _slot) {
     for (var _k = 0; _k < array_length(_s.spread); _k++) if (_s.spread[_k].key == _key) return;
     if (array_length(_s.spread) >= _s.spreadQty) return;
     array_push(_s.spread, {key: _key, slot: _slot, qty: MT_Quantity(MT_At(_slot))});
+    if (_s.diag.enabled) MT_DiagRecord(_s, "spread-selected", MT_DiagSlot(_s, _slot), false);
 }
 
 function MT_SpreadCommit(_s) {
@@ -320,6 +321,7 @@ function MT_SpreadCommit(_s) {
     var _n = array_length(_s.spread);
     if (!MT_ItemValid(_held) || _held != _s.filter || MT_Quantity(_held) != _s.spreadQty || _n < 1) return false;
     var _each = floor(_s.spreadQty / _n);
+    MT_DiagRecord(_s, "spread-commit", "slots=" + string(_n) + " each=" + string(_each) + " quantity=" + string(_s.spreadQty), false);
     for (var _k = 0; _k < _n; _k++) {
         var _entry = _s.spread[_k];
         if (!MT_SlotLive(_s, _entry.slot) || MT_At(_entry.slot) != _entry.slot.item || MT_Quantity(MT_At(_entry.slot)) != _entry.qty || MT_SpreadRoom(_s, _entry.slot, _held) <= 0) return false;
@@ -371,15 +373,16 @@ function MT_SpreadPreview(_s) {
 
 function MT_PressSlot(_s, _x, _y) {
     var _slot = MT_GeometrySlot(_s, _x, _y);
-    if (!is_undefined(_slot)) return _slot;
+    if (!is_undefined(_slot)) { MT_DiagRecord(_s, "press-slot", "geometry " + MT_DiagSlot(_s, _slot), true); return _slot; }
     var _h = _s.hover;
-    if (!is_undefined(_h) && _h.frame == _s.frame - 1 && abs(_h.x - _x) <= 1 && abs(_h.y - _y) <= 1 && MT_SlotLive(_s, _h.slot) && MT_At(_h.slot) == _h.slot.item) return _h.slot;
+    if (!is_undefined(_h) && _h.frame == _s.frame - 1 && abs(_h.x - _x) <= 1 && abs(_h.y - _y) <= 1 && MT_SlotLive(_s, _h.slot) && MT_At(_h.slot) == _h.slot.item) { MT_DiagRecord(_s, "press-slot", "previous-frame " + MT_DiagSlot(_s, _h.slot), true); return _h.slot; }
+    if (_s.diag.enabled) MT_DiagRecord(_s, "press-slot", "miss x=" + string(_x) + " y=" + string(_y) + " prior=" + (is_undefined(_h) ? "none" : MT_DiagSlot(_s, _h.slot) + " age=" + string(_s.frame - _h.frame) + " delta=" + string(_x - _h.x) + ":" + string(_y - _h.y)), true);
     return undefined;
 }
 
 function MT_PreDrawHeld(_s) {
     if (_s.pressFrame != _s.frame || !window_has_focus() || MT_Modal(_s) || keyboard_check(vk_alt) || keyboard_check(vk_control)) return;
-    if (_s.mode == 3) return;
+    if (_s.mode == 3) { MT_DiagRecord(_s, "held-press", "RMB native first press", true); return; }
     if (!mouse_check_button(mb_left)) return;
     var _x = device_mouse_x_to_gui(0);
     var _y = device_mouse_y_to_gui(0);
@@ -395,7 +398,7 @@ function MT_PreDrawHeld(_s) {
         MT_Reset(_s);
         return;
     }
-    if (_s.mode == 5 && (!variable_struct_exists(_slot, "geometry") || MT_SpreadRoom(_s, _slot, _held) <= 0)) { MT_Reset(_s); return; }
+    if (_s.mode == 5 && (!variable_struct_exists(_slot, "geometry") || MT_SpreadRoom(_s, _slot, _held) <= 0)) { MT_DiagRecord(_s, "held-press", "spread rejected geometry/room " + MT_DiagSlot(_s, _slot), false); MT_Reset(_s); return; }
     if (_s.mode == 1 && !MT_Movable(_held)) { MT_Reset(_s); return; }
     variable_global_set("__K_MENU_LEFT_CLICK_PRESSED", false);
     _s.active = true;

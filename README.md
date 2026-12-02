@@ -4,7 +4,7 @@ English | [Русский](README.ru.md)
 
 Inventory controls inspired by [Mouse Tweaks](https://github.com/YaLTeR/MouseTweaks) for Minecraft.
 
-**Target:** Seas of Fortune. Version 1.0.4 is experimental; gameplay verification is pending. No verified release yet.
+**Target:** Seas of Fortune. Version 1.0.5 is experimental; gameplay verification is pending. No verified release yet.
 
 ## Controls
 
@@ -35,7 +35,7 @@ Edit `MouseTweaks.ini` with the game closed, or use Mod Settings if SiRan's QoL 
 
 ## Bugs
 
-F7 adds a marker to the log. F8 copies the report.
+F6 pauses or resumes diagnostic capture. F7 adds a marker and saves a checkpoint. F8 copies and saves the diagnostic report. Attach the report and `MouseTweaks-trace.txt` when reporting gesture problems. See [diagnostic instructions](docs/DIAGNOSTICS.md).
 
 [Report a bug](https://github.com/MatteoAq/TinkerlandsMouseTweaks/issues/new/choose) (English or Russian).
 

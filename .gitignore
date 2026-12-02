@@ -25,3 +25,5 @@ data.win
 *.wav
 *.player.bak
 *.tsav.bak
+MouseTweaks-diagnostics.txt
+MouseTweaks-trace.txt
