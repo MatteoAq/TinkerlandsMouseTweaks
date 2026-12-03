@@ -3,6 +3,32 @@ function MT_ScanState() {
     return {passive: true, started: false, bytes: 0, count: 0, lastContext: "", lastHover: "", error: "", catalogWritten: false, resumeGate: false, observerFrame: -100, lastSnapshot: "", observedWorld: false, contextFrame: -1, contextObjects: [], catalogChecked: false, snapshotPending: false};
 }
 
+// Do not treat legacy integer IDs as a typed reference: an unrelated numeric field
+// can coincide with a live DS identifier. The observed runner prints typed refs.
+function MT_ScanTypedRef(_v, _prefix) {
+    if (is_undefined(_v) || !is_numeric(_v)) return false;
+    return string_pos(_prefix, string(_v)) == 1;
+}
+
+function MT_ScanMapRef(_v) {
+    if (!MT_ScanTypedRef(_v, "ref ds_map ")) return false;
+    return ds_exists(_v, ds_type_map);
+}
+
+function MT_ScanHoverItem(_s, _v) {
+    if (is_undefined(_v)) return "undefined";
+    if (!MT_ScanMapRef(_v)) return "unverified reference";
+    return MT_DiagItem(_s, _v);
+}
+
+// Persist the first entry into each reflection primitive before calling it.
+// A native fatal error cannot be caught by an interpreted try/catch.
+function MT_ScanProbe(_q, _api, _path) {
+    if (MT_ListContains(_q.probes, _api)) return;
+    array_push(_q.probes, _api);
+    MT_BootTrace(_q.owner, "Scan probe BEGIN " + _api + " at " + _path);
+}
+
 function MT_ScanLine(_q, _line) {
     if (_q.cut) return;
     if (string_length(_q.out) + string_length(_line) > 1600000) { _q.cut = true; return; }
@@ -30,7 +56,8 @@ function MT_ScanEnqueue(_q, _path, _v, _level, _hint) {
     array_push(_q.nodes, {path: _path, value: _v, level: _level, hint: _hint});
 }
 
-function MT_ScanMethodIndex(_v) {
+function MT_ScanMethodIndex(_q, _v, _path) {
+    MT_ScanProbe(_q, "method_get_index", _path);
     try { return string(method_get_index(_v)); } catch (_e) { return "unavailable"; }
 }
 
@@ -43,11 +70,13 @@ function MT_ScanMethodReceiverBody(_v) {
     return typeof(_r);
 }
 
-function MT_ScanMethodReceiver(_v) {
+function MT_ScanMethodReceiver(_q, _v, _path) {
+    MT_ScanProbe(_q, "method_get_self", _path);
     try { return MT_ScanMethodReceiverBody(_v); } catch (_e) { return "unavailable"; }
 }
 
-function MT_ScanStatic(_v) {
+function MT_ScanStatic(_q, _v, _path) {
+    MT_ScanProbe(_q, "static_get", _path);
     try { return static_get(_v); } catch (_e) { return undefined; }
 }
 
@@ -67,6 +96,7 @@ function MT_ScanStructFieldSafe(_q, _n, _name) {
 }
 
 function MT_ScanStruct(_q, _n) {
+    MT_ScanProbe(_q, "variable_struct_get_names", _n.path);
     var _names = variable_struct_get_names(_n.value);
     if (!is_array(_names)) { MT_ScanLine(_q, _n.path + " = struct names unavailable"); return; }
     var _count = array_length(_names);
@@ -77,14 +107,17 @@ function MT_ScanStruct(_q, _n) {
     _q.omitted += _count - _limit;
     // Only the known navigation root needs constructor-static metadata. No replacement or invocation.
     if ((_n.path == "global.__GAMEPADNAV" || _n.path == "global.Container" || _n.path == "global.Item" || _n.path == "global.Input" || _n.path == "global.ModInstance" || _n.path == "api.Container" || _n.path == "api.Item" || _n.path == "api.ModInstance") && _q.full) {
-        var _static = MT_ScanStatic(_n.value);
+        var _static = MT_ScanStatic(_q, _n.value, _n.path);
         if (is_struct(_static) && _static != _n.value) MT_ScanEnqueue(_q, _n.path + ".<static>", _static, _n.level + 1, "");
     }
 }
 
 function MT_ScanMap(_q, _n) {
     var _map = _n.value;
+    if (!MT_ScanMapRef(_map)) { MT_ScanLine(_q, _n.path + " = unverified map reference"); return; }
+    MT_ScanProbe(_q, "ds_map_size", _n.path);
     var _size = ds_map_size(_map);
+    MT_ScanProbe(_q, "ds_map_find_first", _n.path);
     var _key = ds_map_find_first(_map);
     MT_ScanLine(_q, _n.path + " = " + string(_map) + " map size=" + string(_size));
     if (_n.level >= 5) { _q.omitted += _size; return; }
@@ -93,15 +126,23 @@ function MT_ScanMap(_q, _n) {
         if (is_undefined(_key)) break;
         var _label = "string-key#" + string(_i);
         if (is_numeric(_key)) _label = string(_key);
-        var _v = ds_map_find_value(_map, _key);
-        MT_ScanEnqueue(_q, _n.path + "[" + _label + "]", _v, _n.level + 1, "");
+        var _read = true;
+        if (is_string(_key) && MT_ScanSensitive(_key)) _read = false;
+        if (_read) {
+            var _v = ds_map_find_value(_map, _key);
+            MT_ScanEnqueue(_q, _n.path + "[" + _label + "]", _v, _n.level + 1, "");
+        } else MT_ScanLine(_q, _n.path + "[" + _label + "] = redacted");
+        MT_ScanProbe(_q, "ds_map_find_next", _n.path);
         _key = ds_map_find_next(_map, _key);
     }
     _q.omitted += _size - _i;
 }
 
 function MT_ScanGrid(_q, _n) {
+    if (!MT_ScanTypedRef(_n.value, "ref ds_grid ") || !ds_exists(_n.value, ds_type_grid)) return;
+    MT_ScanProbe(_q, "ds_grid_width", _n.path);
     var _w = ds_grid_width(_n.value);
+    MT_ScanProbe(_q, "ds_grid_height", _n.path);
     var _h = ds_grid_height(_n.value);
     MT_ScanLine(_q, _n.path + " = " + string(_n.value) + " grid " + string(_w) + "x" + string(_h));
     if (_n.level >= 5) { _q.omitted += _w * _h; return; }
@@ -109,17 +150,23 @@ function MT_ScanGrid(_q, _n) {
     for (var _i = 0; _i < _limit; _i++) {
         var _x = _i mod _w;
         var _y = floor(_i / _w);
+        MT_ScanProbe(_q, "ds_grid_get", _n.path);
         MT_ScanEnqueue(_q, _n.path + "[" + string(_x) + ":" + string(_y) + "]", ds_grid_get(_n.value, _x, _y), _n.level + 1, "");
     }
     _q.omitted += _w * _h - _limit;
 }
 
 function MT_ScanList(_q, _n) {
+    if (!MT_ScanTypedRef(_n.value, "ref ds_list ") || !ds_exists(_n.value, ds_type_list)) return;
+    MT_ScanProbe(_q, "ds_list_size", _n.path);
     var _size = ds_list_size(_n.value);
     MT_ScanLine(_q, _n.path + " = " + string(_n.value) + " list size=" + string(_size));
     if (_n.level >= 5) { _q.omitted += _size; return; }
     var _limit = min(384, _size);
-    for (var _i = 0; _i < _limit; _i++) MT_ScanEnqueue(_q, _n.path + "[" + string(_i) + "]", ds_list_find_value(_n.value, _i), _n.level + 1, "");
+    for (var _i = 0; _i < _limit; _i++) {
+        MT_ScanProbe(_q, "ds_list_find_value", _n.path);
+        MT_ScanEnqueue(_q, _n.path + "[" + string(_i) + "]", ds_list_find_value(_n.value, _i), _n.level + 1, "");
+    }
     _q.omitted += _size - _limit;
 }
 
@@ -138,7 +185,7 @@ function MT_ScanValue(_q, _n) {
     var _p = _n.path;
     if (is_undefined(_v)) { MT_ScanLine(_q, _p + " = undefined"); return; }
     if (is_method(_v)) {
-        MT_ScanLine(_q, _p + " = method index=" + MT_ScanMethodIndex(_v) + " receiver=" + MT_ScanMethodReceiver(_v));
+        MT_ScanLine(_q, _p + " = method index=" + MT_ScanMethodIndex(_q, _v, _p) + " receiver=" + MT_ScanMethodReceiver(_q, _v, _p));
         return;
     }
     if (is_array(_v)) {
@@ -157,8 +204,7 @@ function MT_ScanValue(_q, _n) {
     if (is_string(_v)) { MT_ScanLine(_q, _p + " = string length=" + string(string_length(_v)) + " (value omitted)"); return; }
     if (is_numeric(_v)) {
         var _repr = string(_v);
-        var _map = string_pos("ref ds_map ", _repr) == 1 || _n.hint == "map";
-        if (_map && MT_Map(_v)) {
+        if (MT_ScanMapRef(_v)) {
             if (!MT_ScanSeen(_q, _v, "map", _p)) MT_ScanMap(_q, _n);
             return;
         }
@@ -170,6 +216,7 @@ function MT_ScanValue(_q, _n) {
             if (!MT_ScanSeen(_q, _v, "list", _p)) MT_ScanList(_q, _n);
             return;
         }
+        if (_n.hint == "map") _repr += " (not a verified typed map reference)";
         MT_ScanLine(_q, _p + " = " + _repr);
         return;
     }
@@ -205,6 +252,7 @@ function MT_ScanInstanceFieldSafe(_q, _inst, _path, _name) {
 
 function MT_ScanInstance(_q, _inst, _path) {
     if (!instance_exists(_inst)) return;
+    MT_ScanProbe(_q, "variable_instance_get_names", _path);
     var _names = variable_instance_get_names(_inst);
     if (!is_array(_names)) { MT_ScanLine(_q, _path + " = instance fields unavailable"); return; }
     var _count = array_length(_names);
@@ -217,6 +265,7 @@ function MT_ScanInstance(_q, _inst, _path) {
 function MT_ScanObject(_q, _name) {
     var _obj = asset_get_index(_name);
     if (_obj < 0) { if (_q.full) MT_ScanLine(_q, "object." + _name + " = unresolved"); return; }
+    MT_ScanProbe(_q, "instance_number", _name);
     var _count = instance_number(_obj);
     if (_q.full || _count > 0) MT_ScanLine(_q, "object." + _name + " index=" + string(_obj) + " instances=" + string(_count));
     // World interactables can be numerous. GUI/controller state has priority.
@@ -265,6 +314,7 @@ function MT_ScanRegistryBody(_q, _name) {
     if (!variable_global_exists(_name)) { MT_ScanLine(_q, _path + " = absent"); return; }
     var _v = variable_global_get(_name);
     if (is_struct(_v)) {
+        MT_ScanProbe(_q, "variable_struct_get_names", _path);
         var _names = variable_struct_get_names(_v);
         var _count = array_length(_names);
         MT_ScanLine(_q, _path + " = struct entries=" + string(_count));
@@ -279,9 +329,11 @@ function MT_ScanRegistryBody(_q, _name) {
         _q.omitted += _count - _limit;
         return;
     }
-    if (MT_Map(_v)) {
+    if (MT_ScanMapRef(_v)) {
+        MT_ScanProbe(_q, "ds_map_size", _path);
         var _size = ds_map_size(_v);
         MT_ScanLine(_q, _path + " = map entries=" + string(_size));
+        MT_ScanProbe(_q, "ds_map_find_first", _path);
         var _key = ds_map_find_first(_v);
         var _limit = min(_size, 12000);
         for (var _i = 0; _i < _limit; _i++) {
@@ -292,6 +344,7 @@ function MT_ScanRegistryBody(_q, _name) {
                 if (_name == "live_live_globals" && MT_ScanKnownApi(_key)) MT_ScanRegistryKnownGlobal(_q, _path, _key, ds_map_find_value(_v, _key));
             }
             else if (is_numeric(_key)) MT_ScanLine(_q, _path + ".key=" + string(_key));
+            MT_ScanProbe(_q, "ds_map_find_next", _path);
             _key = ds_map_find_next(_v, _key);
         }
         _q.omitted += _size - _i;
@@ -313,11 +366,12 @@ function MT_ScanDirectApis(_q) {
 }
 
 function MT_ScanBuild(_s, _label, _full) {
-    var _q = {out: "", nodes: [], seen: [], omitted: 0, errors: 0, cut: false, full: _full, instances: 0, builtins: MT_ScanBuiltins()};
+    var _q = {out: "", nodes: [], seen: [], omitted: 0, errors: 0, cut: false, full: _full, instances: 0, builtins: MT_ScanBuiltins(), owner: _s, probes: []};
     MT_ScanLine(_q, "=== Mouse Tweaks runtime scan v1 ===");
     MT_ScanLine(_q, "frame=" + string(_s.frame) + " label=" + _label + " passive=" + string(_s.scan.passive) + " status=" + _s.status + " route=" + _s.route);
     MT_ScanLine(_q, "gui=" + string(display_get_gui_width()) + "x" + string(display_get_gui_height()) + " mouse=" + string(device_mouse_x_to_gui(0)) + ":" + string(device_mouse_y_to_gui(0)));
     MT_ScanLine(_q, "raw wheel=" + string(_s.rawWheelUp) + "/" + string(_s.rawWheelDown) + MT_DiagSignals());
+    MT_BootTrace(_s, "Scan stage: globals " + _label);
     MT_ScanGlobalSafe(_q, "Container", true);
     MT_ScanGlobalSafe(_q, "Item", true);
     MT_ScanGlobalSafe(_q, "Input", true);
@@ -332,9 +386,11 @@ function MT_ScanBuild(_s, _label, _full) {
     MT_ScanEnqueue(_q, "mod.observed.chest", _s.chest, 0, "map");
     MT_ScanEnqueue(_q, "mod.observed.equipment", _s.equipment, 0, "map");
     MT_ScanEnqueue(_q, "mod.observed.special", _s.special, 0, "");
+    MT_BootTrace(_s, "Scan stage: GUI instances");
     var _objects = MT_ScanObjects();
     for (var _i = 0; _i < array_length(_objects); _i++) MT_ScanObjectSafe(_q, _objects[_i]);
     if (_full) {
+        MT_BootTrace(_s, "Scan stage: static symbol catalogue");
         var _globals = MT_ScanGlobals();
         for (var _i = 0; _i < array_length(_globals); _i++) if (!MT_ListContains(_roots, _globals[_i])) MT_ScanGlobalSafe(_q, _globals[_i], false);
         var _scripts = MT_ScanScripts();
@@ -342,12 +398,14 @@ function MT_ScanBuild(_s, _label, _full) {
         var _builtins = MT_ScanBuiltins();
         for (var _i = 0; _i < array_length(_builtins); _i++) MT_ScanLine(_q, "runner-symbol." + _builtins[_i] + " = present in audited EXE (not a runtime call test)");
     }
+    MT_BootTrace(_s, "Scan stage: structured values");
     var _i = 0;
     while (_i < array_length(_q.nodes) && !_q.cut) {
         MT_ScanValueSafe(_q, _q.nodes[_i]);
         _i += 1;
     }
     if (_full) {
+        MT_BootTrace(_s, "Scan stage: live registries");
         MT_ScanRegistry(_q, "live_api_func_map");
         MT_ScanRegistry(_q, "live_api_api_var_map");
         MT_ScanRegistry(_q, "live_api_const_map");
@@ -357,6 +415,7 @@ function MT_ScanBuild(_s, _label, _full) {
             _i += 1;
         }
     }
+    MT_BootTrace(_s, "Scan traversal finished errors=" + string(_q.errors));
     return _q.out + "=== end scan nodes=" + string(_i) + " omitted=" + string(_q.omitted + array_length(_q.nodes) - _i) + " errors=" + string(_q.errors) + " sizeLimited=" + string(_q.cut) + " ===" + chr(10);
 }
 
@@ -374,6 +433,7 @@ function MT_ScanSave(_s, _out) {
 }
 
 function MT_ScanCaptureBody(_s, _label, _full, _copy) {
+    MT_BootTrace(_s, "Scan BEGIN " + _label);
     var _out = MT_ScanBuild(_s, _label, _full);
     _s.scan.lastSnapshot = _out;
     var _saved = MT_ScanSave(_s, _out);
@@ -381,6 +441,7 @@ function MT_ScanCaptureBody(_s, _label, _full, _copy) {
     if (_copy) {
         try { clipboard_set_text(_out); } catch (_e) { _s.scan.error += " clipboard unavailable"; }
     }
+    MT_BootTrace(_s, "Scan END " + _label + " saved=" + string(_saved));
     MT_Log(_s, "Runtime scan " + _label + " saved=" + string(_saved) + " chars=" + string(string_length(_out)) + " error=" + _s.scan.error);
 }
 
@@ -389,18 +450,18 @@ function MT_ScanCapture(_s, _label, _full, _copy) {
 }
 
 function MT_ScanHoverBody(_s, _phase) {
-    if (!_s.diag.enabled || !instance_exists(objGUIIngameController)) return;
+    if (!_s.scan.catalogWritten || !_s.diag.enabled || !instance_exists(objGUIIngameController)) return;
     var _c = MT_Global("__CONTAINER__HOVER_CONTAINER");
     var _hover = MT_Global("__CONTAINER__HOVER_ITEM_MAP");
     var _picked = MT_Global("__CONTAINER__PICKED_ITEM_MAP");
-    var _out = "container=" + string(_c) + " hover=" + MT_DiagItem(_s, _hover) + " picked=" + MT_DiagItem(_s, _picked);
+    var _out = "container=" + string(_c) + " hover=" + MT_ScanHoverItem(_s, _hover) + " picked=" + MT_ScanHoverItem(_s, _picked);
     _out += " updated=" + string(MT_Global("__CONTAINER__HOVER_ITEM_MAP_UPDATED"));
-    if (MT_Map(_c)) {
+    if (MT_ScanMapRef(_c)) {
         if (ds_map_exists(_c, 9)) _out += " i=" + string(ds_map_find_value(_c, 9));
         if (ds_map_exists(_c, 10)) _out += " j=" + string(ds_map_find_value(_c, 10));
     }
     var _queue = MT_Global("__CONTAINER_SURFACE_ITEM_QUEUE");
-    if (is_struct(_queue) && variable_struct_exists(_queue, "itemMap")) _out += " queue=" + MT_DiagItem(_s, variable_struct_get(_queue, "itemMap"));
+    if (is_struct(_queue) && variable_struct_exists(_queue, "itemMap")) _out += " queue=" + MT_ScanHoverItem(_s, variable_struct_get(_queue, "itemMap"));
     else _out += " queue=none";
     var _l = mouse_check_button(mb_left);
     var _r = mouse_check_button(mb_right);
@@ -416,7 +477,7 @@ function MT_ScanHoverBody(_s, _phase) {
     _out += " L/R/Shift=" + string(_l) + "/" + string(_r) + "/" + string(keyboard_check(vk_shift));
     _out += " wheel-entry=" + string(_s.rawWheelUp) + "/" + string(_s.rawWheelDown) + " wheel-phase=" + string(_up) + "/" + string(_down);
     _out += " hotbar=" + MT_HotbarSelection() + MT_DiagSignals();
-    var _active = MT_Map(_c) || _l || _r || _up || _down || MT_Map(_picked);
+    var _active = MT_ScanMapRef(_c) || _l || _r || _up || _down || MT_ScanMapRef(_picked);
     if (_active) {
         // Quantized movement triggers a record; exact coordinate is retained in the record.
         var _x = device_mouse_x_to_gui(0);
@@ -465,15 +526,14 @@ function MT_ScanContext(_s) {
 }
 
 function MT_ScanAuto(_s) {
-    if (!_s.diag.enabled || !instance_exists(objGUIIngameController)) return;
+    if (!_s.scan.catalogWritten || !_s.diag.enabled || !instance_exists(objGUIIngameController)) return;
     if (_s.frame - _s.scan.contextFrame < 15) return;
     _s.scan.contextFrame = _s.frame;
     var _ctx = MT_ScanContext(_s);
     if (_ctx == "" || _ctx == _s.scan.lastContext) return;
     _s.scan.lastContext = _ctx;
     MT_DiagRecord(_s, "runtime-context", _ctx, false);
-    // Full introspection is explicit first; later context changes save additional snapshots.
-    if (_s.scan.catalogWritten) MT_ScanCapture(_s, "interface-change", false, false);
+    // Context changes are recorded without a recursive scan. F7 explicitly saves a snapshot.
 }
 
 function MT_ScanToggle(_s) {

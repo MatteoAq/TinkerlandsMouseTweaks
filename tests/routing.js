@@ -191,7 +191,7 @@ for(let i=0;i<605;i++) context.MT_Log(s,`trace ${i}`);
 equal(s.report.length,600,'bounded trace');equal(s.discarded,5,'dropped line count');check(s.report[0].includes('trace 5'));
 context.MT_Reason(s,'test-rejection');context.MT_Reason(s,'test-rejection');equal(s.reasons['test-rejection'],2);
 let clipboard='';context.clipboard_set_text=v=>{clipboard=v;};s.initPhase='ready';context.MT_Report(s);
-check(clipboard.includes('Mouse Tweaks 1.0.9'));check(clipboard.includes('test-rejection=2'));
+check(clipboard.includes('Mouse Tweaks 1.0.10'));check(clipboard.includes('test-rejection=2'));
 check(clipboard.includes('Cursor map=') && clipboard.includes('qty=9 cap=999'));
 check(clipboard.includes('id=201 qty=37 cap=999'));check(clipboard.includes('id=202 qty=11 cap=999'));
 check(clipboard.includes('--- Trace ---'));check(clipboard.includes('discarded='));
@@ -487,3 +487,52 @@ context.MT_UpdateFrame(s);context.MT_PreDraw();context.MT_Draw();equal(readiness
 context.MT_ScanToggle(s);check(!s.scan.passive);check(s.scan.resumeGate);context.MT_UpdateFrame(s);equal(readinessCalls,0);context.mouse_check_button=()=>false;context.MT_UpdateFrame(s);check(!s.scan.resumeGate);equal(readinessCalls,0);context.MT_UpdateFrame(s);equal(readinessCalls,1);
 context.MT_EnsureReady=oldReady;context.MT_ScanEnsureObservers=oldObservers;context.Container.GetItem=oldScanGet;context.Item.GetProperty=oldItemRead;context.asset_get_index=oldAssetLookup;
 console.log(`With read-only runtime scanner and passive lifecycle: ${cases} simulated assertions passed`);
+
+// A numeric value coinciding with a DS id must not grant access to that map.
+const rawNumber=90123;
+maps.set(rawNumber,new Map([[0,424242]]));
+const originalExists=context.ds_exists, originalMapSize=context.ds_map_size;
+let unexpectedDSReads=0;
+context.ds_exists=(v,t)=>{if(v===rawNumber)unexpectedDSReads++;return originalExists(v,t);};
+context.ds_map_size=v=>{if(v===rawNumber)unexpectedDSReads++;return originalMapSize(v);};
+const scanNode={out:'',nodes:[],seen:[],omitted:0,errors:0,cut:false,full:true,owner:s,probes:[]};
+context.MT_ScanValueSafe(scanNode,{path:'test.numeric',value:rawNumber,level:0,hint:'map'});
+check(scanNode.out.includes('not a verified typed map reference'));
+check(!scanNode.out.includes('424242'));
+check(!context.MT_ScanMapRef(rawNumber));
+equal(context.MT_ScanHoverItem(s,rawNumber),'unverified reference');
+equal(unexpectedDSReads,0,'raw integers never dereferenced by scanner');
+check(context.MT_ScanMapRef(scanMap),'typed live map accepted');
+context.ds_exists=originalExists;context.ds_map_size=originalMapSize;
+// Redact sensitive map keys before reading their values.
+maps.get(scanMap).set('auth_token',525252);
+const scanRedacted=context.MT_ScanBuild(s,'redaction',true);
+check(!scanRedacted.includes('525252'));
+check(scanRedacted.includes('= redacted'));
+maps.get(scanMap).delete('auth_token');
+// A checkpoint must precede the first risky reflection call, not follow it.
+const originalNames=context.variable_instance_get_names;
+const probeAssetLookup=context.asset_get_index;
+context.asset_get_index=name=>name==='objGUIIngameController'?GUI:probeAssetLookup(name);
+let checkpointSeen=false;
+context.variable_instance_get_names=o=>{
+ checkpointSeen=s.report.some(x=>x.includes('Scan probe BEGIN variable_instance_get_names'));
+ return originalNames(o);
+};
+context.MT_ScanBuild(s,'probe-order',true);
+check(checkpointSeen,'first-use checkpoint precedes instance introspection');
+context.variable_instance_get_names=originalNames;context.asset_get_index=probeAssetLookup;
+// Startup and F7/F8 do not initiate reflection until an explicit full scan.
+const actualCapture=context.MT_ScanCapture,actualObservers=context.MT_ScanEnsureObservers,actualContext=context.MT_ScanContext;
+let captureCount=0,observerCount=0,contextCount=0;
+context.MT_ScanCapture=()=>{captureCount++;};context.MT_ScanEnsureObservers=()=>{observerCount++;};context.MT_ScanContext=()=>{contextCount++;return 'changed';};
+s.scan=context.MT_ScanState();s.frame=2500;
+context.vk_f9=120;context.vk_f10=121;
+context.keyboard_check_pressed=k=>k===context.vk_f7||k===context.vk_f8;
+context.MT_UpdateFrame(s);equal(captureCount,0,'F7/F8 before F9 do not initiate scan');equal(observerCount,0);equal(contextCount,0);
+context.keyboard_check_pressed=k=>k===context.vk_f9;
+const savedGui=objects.get(GUI);objects.delete(GUI);context.MT_UpdateFrame(s);equal(captureCount,0,'F9 unavailable outside world');objects.set(GUI,savedGui);
+context.MT_UpdateFrame(s);equal(captureCount,1,'F9 requests explicit full scan in world');
+s.scan.catalogWritten=true;context.keyboard_check_pressed=()=>false;s.scan.contextFrame=-1;context.MT_UpdateFrame(s);equal(captureCount,1,'context change does not auto recurse');check(contextCount>0);check(observerCount>0);
+context.MT_ScanCapture=actualCapture;context.MT_ScanEnsureObservers=actualObservers;context.MT_ScanContext=actualContext;
+console.log(`With typed-reference, startup gate and checkpoint regressions: ${cases} simulated assertions passed`);

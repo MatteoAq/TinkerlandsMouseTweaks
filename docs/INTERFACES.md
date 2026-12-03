@@ -49,3 +49,7 @@ The audited `container_get_sound_pickup` and `container_get_sound_drop` implemen
 ## 1.0.9 runtime discovery
 
 `tools/generate_scan_catalog.py` extracts candidate technical globals, script names and object names from the audited executable and data file. `variable_global_get_names` was not found in the target executable. Runtime scanning checks candidate existence and reads actual fields using the available reflection and data structure primitives. Accessible GMLive registries are examined as data rather than called. Static presence is not a verified receiver, signature or runtime contract.
+
+## 1.0.10 scanner audit
+
+The 27 catalogue built-in names occur in the audited executable; their actual availability and semantics in Apollo remain unverified. The scanner now requires typed live DS references and explicit F9 before recursive discovery; first-use reflection checkpoints precede invocation. A symbol match or a JavaScript mock assertion is not a live runtime contract.

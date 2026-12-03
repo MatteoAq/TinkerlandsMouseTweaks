@@ -1125,7 +1125,7 @@ function MT_ReportSnapshot(_s) {
 }
 
 function MT_Report(_s, _copy = true) {
-    var _out = "Mouse Tweaks 1.0.9" + chr(10) + "Status: " + _s.status + chr(10);
+    var _out = "Mouse Tweaks 1.0.10" + chr(10) + "Status: " + _s.status + chr(10);
     _out += "Init=" + _s.initPhase + " ready=" + string(_s.ready) + " stopped=" + string(_s.stopped) + " attempts=" + string(_s.initAttempts) + " loadEvents=" + string(_s.loadEvents) + " worldEvents=" + string(_s.worldEvents) + " renderer=" + string(_s.renderer) + chr(10);
     _out += "Compatibility owner=" + _s.compatOwner + " delegations=" + string(_s.compatDelegations) + " QoL settings=" + string(_s.compatSettings) + chr(10);
     try { _out += MT_CompatReport() + chr(10); } catch (_e) { _out += "Compatibility detection unavailable" + chr(10); }
@@ -1471,7 +1471,7 @@ function MT_UpdateBody(_s) {
 
 function MT_BootTrace(_s, _message) {
     MT_Log(_s, "Init: " + _message);
-    var _line = "[Mouse Tweaks 1.0.9] " + _message;
+    var _line = "[Mouse Tweaks 1.0.10] " + _message;
     var _file = -1;
     try {
         show_debug_message(_line);
@@ -1593,7 +1593,10 @@ function MT_UpdateFrame(_s) {
     MT_ScanHover(_s, "update-entry");
     if (_s.updateCount == 1) MT_BootTrace(_s, "First update; loadEvents=" + string(_s.loadEvents));
     if (keyboard_check_pressed(vk_f10)) MT_ScanToggle(_s);
-    if (keyboard_check_pressed(vk_f9)) MT_ScanCapture(_s, "F9-full", true, true);
+    if (keyboard_check_pressed(vk_f9)) {
+        if (instance_exists(objGUIIngameController)) MT_ScanCapture(_s, "F9-full", true, true);
+        else MT_Log(_s, "Runtime scan: enter a world first");
+    }
     if (keyboard_check_pressed(vk_f6)) {
         if (_s.diag.enabled) {
             if (!_s.scan.passive && !_s.scan.resumeGate) MT_DiagSnapshot(_s, "capture-paused");
@@ -1608,19 +1611,19 @@ function MT_UpdateFrame(_s) {
     if (keyboard_check_pressed(vk_f7)) {
         _s.mark += 1;
         MT_Log(_s, "Test marker " + string(_s.mark));
-        MT_ScanCapture(_s, "marker " + string(_s.mark), !_s.scan.catalogWritten, false);
+        if (_s.scan.catalogWritten && instance_exists(objGUIIngameController)) MT_ScanCapture(_s, "marker " + string(_s.mark), false, false);
         if (!_s.scan.passive && !_s.scan.resumeGate) MT_DiagSnapshot(_s, "marker " + string(_s.mark));
         MT_Report(_s, false);
     }
     if (keyboard_check_pressed(vk_f8)) {
-        MT_ScanCapture(_s, "F8-export", true, false);
+        if (_s.scan.catalogWritten && instance_exists(objGUIIngameController)) MT_ScanCapture(_s, "F8-export", false, false);
         if (!_s.scan.passive && !_s.scan.resumeGate) MT_DiagSnapshot(_s, "export");
         MT_Report(_s);
     }
     if (_s.scan.passive) {
         _s.status = "Runtime scan: native-only";
         MT_ScanAuto(_s);
-        MT_ScanEnsureObservers(_s);
+        if (_s.scan.catalogWritten) MT_ScanEnsureObservers(_s);
         return;
     }
     if (_s.scan.resumeGate) {

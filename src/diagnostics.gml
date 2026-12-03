@@ -164,7 +164,7 @@ function MT_DiagFlush(_s, _force) {
     if (array_length(_d.tracePending) == 0) return;
     if (!_force && (array_length(_d.tracePending) < 128 || _d.traceError != "")) return;
     var _out = "";
-    if (!_d.traceStarted) _out = "Mouse Tweaks 1.0.9 diagnostic trace" + chr(10);
+    if (!_d.traceStarted) _out = "Mouse Tweaks 1.0.10 diagnostic trace" + chr(10);
     var _written = 0;
     for (var _i = 0; _i < array_length(_d.tracePending); _i++) {
         var _line = _d.tracePending[_i] + chr(10);
