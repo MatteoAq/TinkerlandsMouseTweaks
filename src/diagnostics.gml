@@ -1,7 +1,7 @@
 // Read-only diagnostics. No native input/slot writes; bounded in-memory history.
 function MT_DiagState() {
     return {enabled: true, ring: [], next: 0, count: 0, seq: 0, dropped: 0,
-        last: {}, errors: 0, exportError: "", exports: 0, faultSaved: false, checkpointPending: false, cursorText: "not observed", tracePending: [], traceStarted: false, traceChars: 0, traceDropped: 0, traceError: "", traceLimit: 12000000};
+        last: {}, errors: 0, exportError: "", exports: 0, faultSaved: false, checkpointPending: false, cursorText: "not observed", tracePending: [], traceStarted: false, traceChars: 0, traceDropped: 0, traceError: "", traceLimit: 32000000};
 }
 
 function MT_DiagText(_value, _limit) {
@@ -57,7 +57,7 @@ function MT_DiagSlot(_s, _slot) {
 }
 
 function MT_DiagSignals() {
-    var _keys = ["__K_MENU_LEFT_CLICK", "__K_MENU_LEFT_CLICK_PRESSED", "__K_MENU_LEFT_CLICK_RELEASED", "__K_MENU_RIGHT_CLICK", "__K_MENU_RIGHT_CLICK_PRESSED", "__K_MENU_RIGHT_CLICK_RELEASED", "__K_SELECT_ITEM_LEFT_PRESSED", "__K_SELECT_ITEM_RIGHT_PRESSED", "__K_CONTEXT_ACTION_1"];
+    var _keys = ["__K_MENU_LEFT_CLICK", "__K_MENU_LEFT_CLICK_PRESSED", "__K_MENU_LEFT_CLICK_RELEASED", "__K_MENU_RIGHT_CLICK", "__K_MENU_RIGHT_CLICK_PRESSED", "__K_MENU_RIGHT_CLICK_RELEASED", "__K_SELECT_ITEM_LEFT_PRESSED", "__K_SELECT_ITEM_RIGHT_PRESSED", "__K_CONTEXT_ACTION_1", "__K_CONTEXT_ACTION_2", "__K_CONTEXT_ACTION_3", "__K_INVENTORY_PICKUP_ITEM_PRESSED", "__K_INVENTORY_PICKUP_ITEM_RELEASED", "__K_INVENTORY_DROP_ITEM_PRESSED", "__K_INVENTORY_PRESSED"];
     var _out = "";
     for (var _i = 0; _i < array_length(_keys); _i++) {
         var _k = _keys[_i];
@@ -164,7 +164,7 @@ function MT_DiagFlush(_s, _force) {
     if (array_length(_d.tracePending) == 0) return;
     if (!_force && (array_length(_d.tracePending) < 128 || _d.traceError != "")) return;
     var _out = "";
-    if (!_d.traceStarted) _out = "Mouse Tweaks 1.0.8 diagnostic trace" + chr(10);
+    if (!_d.traceStarted) _out = "Mouse Tweaks 1.0.9 diagnostic trace" + chr(10);
     var _written = 0;
     for (var _i = 0; _i < array_length(_d.tracePending); _i++) {
         var _line = _d.tracePending[_i] + chr(10);

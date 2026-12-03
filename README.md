@@ -4,7 +4,7 @@ English | [Русский](README.ru.md)
 
 Inventory controls inspired by [Mouse Tweaks](https://github.com/YaLTeR/MouseTweaks) for Minecraft.
 
-**Target:** Seas of Fortune. Version 1.0.8 is experimental; gameplay verification is pending. No verified release yet.
+**Target:** Seas of Fortune. Version 1.0.9 is experimental; gameplay verification is pending. No verified release yet.
 
 ## Controls
 
@@ -19,7 +19,7 @@ Inventory controls inspired by [Mouse Tweaks](https://github.com/YaLTeR/MouseTwe
 
 Favorite items are excluded from automatic transfers. Alt retains its normal behavior. Mouse Tweaks gestures are disabled while a gamepad is connected.
 
-The 1.0.8 experimental build temporarily disables even distribution and unverified empty-slot detection. These controls describe the intended behavior; see the [validation status](docs/STATUS.md) for unverified or incomplete features.
+The 1.0.9 experimental build temporarily disables even distribution and unverified empty-slot detection. These controls describe the intended behavior; see the [validation status](docs/STATUS.md) for unverified or incomplete features.
 
 ## Installation
 
@@ -42,3 +42,5 @@ F6 pauses or resumes diagnostic capture. F7 adds a marker and saves a checkpoint
 ## Development
 
 Build the mod from source with `python build.py` (Python 3). Run the simulated routing tests with `node tests/routing.js` (Node.js). See [current validation status](docs/STATUS.md) and [interface audit](docs/INTERFACES.md). Game binaries are not included.
+
+Version 1.0.9 starts in passive runtime-observation mode. F9 exports a runtime scan; F10 toggles experimental gestures. See [diagnostics](docs/DIAGNOSTICS.md).

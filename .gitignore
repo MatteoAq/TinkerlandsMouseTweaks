@@ -27,3 +27,4 @@ data.win
 *.tsav.bak
 MouseTweaks-diagnostics.txt
 MouseTweaks-trace.txt
+MouseTweaks-runtime-scan.txt

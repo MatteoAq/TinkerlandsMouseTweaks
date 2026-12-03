@@ -1,7 +1,7 @@
 function MT_State() {
     if (!variable_global_exists("__MouseTweaks") || is_undefined(variable_global_get("__MouseTweaks"))) {
         variable_global_set("__MouseTweaks", {
-            diag: MT_DiagState(), soundFn: undefined, soundRequests: 0, soundErrors: 0, rawWheelUp: false, rawWheelDown: false, rawWheel: 0, wheelCandidate: undefined, ready: false, stopped: false, gamepadFn: undefined, gamepadBlocked: false, gamepadRelease: false, navFn: undefined, anchorNav: undefined, anchorOwner: undefined, anchorSaved: undefined, anchorCalls: 0, anchorInstalls: 0, anchorLastCount: -1, preFrame: -1, preRenderer: noone, preRequested: false, anchorOriginal: undefined, anchorProxy: undefined, anchorCapture: false, anchorUnavailable: true, anchors: [], anchorFrame: -1, grids: [], gridKnown: [], gridFrame: -1, gridWidth: 0, gridHeight: 0, gridScale: undefined, spread: [], spreadQty: 0, spreadCaptured: false, initPhase: "waiting", initAttempts: 0, loadEvents: 0, worldEvents: 0, renderer: noone, rendererRequested: false, rendererFrame: -1, startupLog: false, compatOwner: "", compatHeld: false, compatDelegations: 0, compatSettingsApi: undefined, compatSettings: false, quantityKey: 125, operation: 0, opFailed: false, failures: [0, 0, 0, 0, 0, 0], gestures: [0, 0, 0, 0, 0, 0], completed: [0, 0, 0, 0, 0, 0], wheelMisses: 0, wheelCaptured: 0, wheelKeyClears: 0, wheelOwnedFrame: -1, wheelSelected: "", wheelTransfer: false, lastFailure: "", wheelX: 0, wheelY: 0, frame: 0, updateCount: 0, drawCount: 0,
+            diag: MT_DiagState(), scan: MT_ScanState(), soundFn: undefined, soundRequests: 0, soundErrors: 0, rawWheelUp: false, rawWheelDown: false, rawWheel: 0, wheelCandidate: undefined, ready: false, stopped: false, gamepadFn: undefined, gamepadBlocked: false, gamepadRelease: false, navFn: undefined, anchorNav: undefined, anchorOwner: undefined, anchorSaved: undefined, anchorCalls: 0, anchorInstalls: 0, anchorLastCount: -1, preFrame: -1, preRenderer: noone, preRequested: false, anchorOriginal: undefined, anchorProxy: undefined, anchorCapture: false, anchorUnavailable: true, anchors: [], anchorFrame: -1, grids: [], gridKnown: [], gridFrame: -1, gridWidth: 0, gridHeight: 0, gridScale: undefined, spread: [], spreadQty: 0, spreadCaptured: false, initPhase: "waiting", initAttempts: 0, loadEvents: 0, worldEvents: 0, renderer: noone, rendererRequested: false, rendererFrame: -1, startupLog: false, compatOwner: "", compatHeld: false, compatDelegations: 0, compatSettingsApi: undefined, compatSettings: false, quantityKey: 125, operation: 0, opFailed: false, failures: [0, 0, 0, 0, 0, 0], gestures: [0, 0, 0, 0, 0, 0], completed: [0, 0, 0, 0, 0, 0], wheelMisses: 0, wheelCaptured: 0, wheelKeyClears: 0, wheelOwnedFrame: -1, wheelSelected: "", wheelTransfer: false, lastFailure: "", wheelX: 0, wheelY: 0, frame: 0, updateCount: 0, drawCount: 0,
             queueCount: 0, slotCount: 0, moves: 0, report: [], status: "Loaded", traceCount: 0, discarded: 0, sessionFaults: 0, reasons: {}, reasonNames: [], lastTrace: "", lastContext: "", lastInput: "", lastHoverKey: "", iniOpened: false, mark: 0,
             inventory: undefined, equipment: undefined, chest: undefined, special: [], specialController: noone, specialSpecs: [], route: "", controller: noone, lastQueue: undefined, hover: undefined,
             active: false, mode: 0, filter: undefined, right: false, firstSlot: undefined, captured: false, captureKey: "", snapshot: [], wheel: 0, wheelSlot: undefined, wheelDirection: 0, pendingCollect: false, lastSlot: "", lastHoverX: 0, lastHoverY: 0, left: false,
@@ -1063,6 +1063,7 @@ function MT_ClaimWheel(_s, _slot) {
 
 function MT_PreDraw() {
     var _s = MT_State();
+    if (_s.scan.passive || _s.scan.resumeGate) return;
     if (!_s.ready || _s.stopped || _s.status != "Inventory open" || _s.preFrame == _s.frame) return;
     if (!MT_CompatGate(_s)) return;
     _s.preFrame = _s.frame;
@@ -1124,7 +1125,7 @@ function MT_ReportSnapshot(_s) {
 }
 
 function MT_Report(_s, _copy = true) {
-    var _out = "Mouse Tweaks 1.0.8" + chr(10) + "Status: " + _s.status + chr(10);
+    var _out = "Mouse Tweaks 1.0.9" + chr(10) + "Status: " + _s.status + chr(10);
     _out += "Init=" + _s.initPhase + " ready=" + string(_s.ready) + " stopped=" + string(_s.stopped) + " attempts=" + string(_s.initAttempts) + " loadEvents=" + string(_s.loadEvents) + " worldEvents=" + string(_s.worldEvents) + " renderer=" + string(_s.renderer) + chr(10);
     _out += "Compatibility owner=" + _s.compatOwner + " delegations=" + string(_s.compatDelegations) + " QoL settings=" + string(_s.compatSettings) + chr(10);
     try { _out += MT_CompatReport() + chr(10); } catch (_e) { _out += "Compatibility detection unavailable" + chr(10); }
@@ -1147,12 +1148,14 @@ function MT_Report(_s, _copy = true) {
     }
     _out += "Input mode=" + string(_s.mode) + " active=" + string(_s.active) + " pending=" + string(_s.pending) + " lastSlot=" + _s.lastSlot + " mouse=" + string(_s.x) + ":" + string(_s.y) + chr(10);
     _out += "--- Current containers ---" + chr(10);
-    if (_s.ready && _s.initPhase == "ready") {
+    if (_s.ready && _s.initPhase == "ready" && !_s.scan.passive && !_s.scan.resumeGate) {
         try { _out += MT_ReportSnapshot(_s); } catch (_e) { _out += "Snapshot error: " + string(_e) + chr(10); }
     } else _out += "Initialization incomplete; native inventory not queried" + chr(10);
     _out += "--- Native anchor coordinates ---" + chr(10);
     for (var _i = 0; _i < min(160, array_length(_s.anchors)); _i++) _out += string(_i) + ": " + string(_s.anchors[_i].x) + "," + string(_s.anchors[_i].y) + chr(10);
     _out += "Move sound requests=" + string(_s.soundRequests) + " errors=" + string(_s.soundErrors) + chr(10);
+    _out += "Runtime scanner passive=" + string(_s.scan.passive) + " saved=" + string(_s.scan.count) + " chars=" + string(_s.scan.bytes) + " error=" + _s.scan.error + chr(10);
+    if (_copy && _s.scan.lastSnapshot != "") _out += _s.scan.lastSnapshot + chr(10);
     _out += "--- Trace ---" + chr(10);
     for (var _i = 0; _i < array_length(_s.report); _i++) _out += _s.report[_i] + chr(10);
     MT_DiagExport(_s, _out, _copy);
@@ -1468,7 +1471,7 @@ function MT_UpdateBody(_s) {
 
 function MT_BootTrace(_s, _message) {
     MT_Log(_s, "Init: " + _message);
-    var _line = "[Mouse Tweaks 1.0.8] " + _message;
+    var _line = "[Mouse Tweaks 1.0.9] " + _message;
     var _file = -1;
     try {
         show_debug_message(_line);
@@ -1516,6 +1519,7 @@ function MT_EnsurePreRenderer(_s) {
 }
 
 function MT_PreRender() {
+    MT_ScanHover(MT_State(), "renderer-pre");
     MT_OnDrawEnd();
 }
 
@@ -1586,25 +1590,46 @@ function MT_UpdateFrame(_s) {
     _s.updateCount += 1;
     _s.frame += 1;
     MT_CaptureWheel(_s);
+    MT_ScanHover(_s, "update-entry");
     if (_s.updateCount == 1) MT_BootTrace(_s, "First update; loadEvents=" + string(_s.loadEvents));
+    if (keyboard_check_pressed(vk_f10)) MT_ScanToggle(_s);
+    if (keyboard_check_pressed(vk_f9)) MT_ScanCapture(_s, "F9-full", true, true);
     if (keyboard_check_pressed(vk_f6)) {
         if (_s.diag.enabled) {
-            MT_DiagSnapshot(_s, "capture-paused");
+            if (!_s.scan.passive && !_s.scan.resumeGate) MT_DiagSnapshot(_s, "capture-paused");
             _s.diag.enabled = false;
             MT_Report(_s, false);
         } else {
             _s.diag.enabled = true;
             _s.diag.last = {};
-            MT_DiagSnapshot(_s, "capture-resumed");
+            if (!_s.scan.passive && !_s.scan.resumeGate) MT_DiagSnapshot(_s, "capture-resumed");
         }
     }
     if (keyboard_check_pressed(vk_f7)) {
         _s.mark += 1;
         MT_Log(_s, "Test marker " + string(_s.mark));
-        MT_DiagSnapshot(_s, "marker " + string(_s.mark));
+        MT_ScanCapture(_s, "marker " + string(_s.mark), !_s.scan.catalogWritten, false);
+        if (!_s.scan.passive && !_s.scan.resumeGate) MT_DiagSnapshot(_s, "marker " + string(_s.mark));
         MT_Report(_s, false);
     }
-    if (keyboard_check_pressed(vk_f8)) { MT_DiagSnapshot(_s, "export"); MT_Report(_s); }
+    if (keyboard_check_pressed(vk_f8)) {
+        MT_ScanCapture(_s, "F8-export", true, false);
+        if (!_s.scan.passive && !_s.scan.resumeGate) MT_DiagSnapshot(_s, "export");
+        MT_Report(_s);
+    }
+    if (_s.scan.passive) {
+        _s.status = "Runtime scan: native-only";
+        MT_ScanAuto(_s);
+        MT_ScanEnsureObservers(_s);
+        return;
+    }
+    if (_s.scan.resumeGate) {
+        if (mouse_check_button(mb_left) || mouse_check_button(mb_right) || keyboard_check(vk_shift)) return;
+        _s.scan.resumeGate = false;
+        _s.left = false;
+        _s.right = false;
+        return;
+    }
     if (!MT_EnsureReady(_s)) return;
     MT_CompatSettings(_s);
     if (_s.wheelOwnedFrame == _s.frame - 1) {
@@ -1613,12 +1638,14 @@ function MT_UpdateFrame(_s) {
         else MT_Log(_s, "Hotbar unchanged during wheel " + _selected);
     }
     MT_UpdateBody(_s);
+    MT_ScanAuto(_s);
 }
 
 function MT_Update() {
     var _s = MT_State();
     try {
         MT_UpdateFrame(_s);
+        MT_ScanHover(_s, "update-exit");
         MT_DiagSample(_s, "update-exit");
         if (_s.diag.checkpointPending) {
             _s.diag.checkpointPending = false;
@@ -1700,6 +1727,8 @@ function MT_DrawBody(_s) {
 
 function MT_Draw() {
     var _s = MT_State();
+    MT_ScanHover(_s, "renderer-post");
+    if (_s.scan.passive || _s.scan.resumeGate) return;
     MT_EndAnchors(_s);
     _s.drawCount += 1;
     if (!_s.ready || _s.stopped || _s.currentFrame == _s.frame || _s.status != "Inventory open" || !window_has_focus()) { MT_DiagRecord(_s, "draw-skipped", "ready=" + string(_s.ready) + " stopped=" + string(_s.stopped) + " sameFrame=" + string(_s.currentFrame == _s.frame) + " status=" + _s.status, true); return; }
@@ -1768,4 +1797,7 @@ function MT_OnDrawEnd() {
     try { MT_DiagRecord(MT_State(), "pre-enter", "mode=" + string(MT_State().mode) + " wheel=" + string(MT_State().wheel), true); MT_PreDraw(); MT_DiagRecord(MT_State(), "pre-exit", "mode=" + string(MT_State().mode), true); } catch (_e) { MT_EndAnchors(MT_State()); MT_EventFault(MT_State(), "pre-draw", string(_e)); }
 }
 
-OnModDrawEnd(function() { if (!instance_exists(MT_State().preRenderer)) MT_OnDrawEnd(); });
+OnModDrawEnd(function() {
+    MT_ScanHover(MT_State(), "mod-draw-end");
+    if (!instance_exists(MT_State().preRenderer)) MT_OnDrawEnd();
+});

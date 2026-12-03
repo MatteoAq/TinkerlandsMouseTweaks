@@ -29,9 +29,9 @@ const context = {
   ModInstance:{Find:()=>-4,Exists:()=>false}, asset_get_index:()=>-1, is_callable:f=>typeof f==='function', is_method:f=>typeof f==='function', method_call:(f,args)=>f(...args), script_execute_ext:(f,args)=>f(...args), device_mouse_x_to_gui:()=>500,device_mouse_y_to_gui:()=>500,display_get_gui_width:()=>1920,display_get_gui_height:()=>1080, min:Math.min,max:Math.max, mouse_check_button:()=>false,mb_left:0,mb_right:1,
   OnModLoad:f=>hooks.load=f,OnWorldGenerationEnd:f=>hooks.world=f,OnModUpdate:f=>hooks.update=f,OnModDrawEnd:f=>hooks.drawEnd=f
 };
-const src=(fs.readFileSync(path.join(__dirname,'../src/diagnostics.gml'),'utf8')+"\n"+fs.readFileSync(path.join(__dirname,'../src/compat.gml'),'utf8')+"\n"+fs.readFileSync(path.join(__dirname,'../src/geometry.gml'),'utf8')+"\n"+fs.readFileSync(path.join(__dirname,'../src/main.gml'),'utf8')).replace(/([_a-zA-Z][_a-zA-Z0-9]*)\[\?\s*(\d+)\]/g,'ds_map_find_value($1,$2)');
+const src=(fs.readFileSync(path.join(__dirname,'../src/scan_catalog.gml'),'utf8')+"\n"+fs.readFileSync(path.join(__dirname,'../src/runtime_scan.gml'),'utf8')+"\n"+fs.readFileSync(path.join(__dirname,'../src/diagnostics.gml'),'utf8')+"\n"+fs.readFileSync(path.join(__dirname,'../src/compat.gml'),'utf8')+"\n"+fs.readFileSync(path.join(__dirname,'../src/geometry.gml'),'utf8')+"\n"+fs.readFileSync(path.join(__dirname,'../src/main.gml'),'utf8')).replace(/([_a-zA-Z][_a-zA-Z0-9]*)\[\?\s*(\d+)\]/g,'ds_map_find_value($1,$2)');
 vm.createContext(context);vm.runInContext(src.replace(/\bmod\b/g, '%'),context);
-const s=context.MT_State();
+const s=context.MT_State(); s.scan.passive=false;
 Object.assign(s,{openFn:c=>opened.has(c), chestFn:()=>chest, widthFn:c=>containers.get(c)[0].length,heightFn:c=>containers.get(c).length,bankObject:10,storageObject:11,npcObject:12,modalObjects:[12,13],coinFn:id=>[173,174,175,807].includes(id),forbiddenIdsFn:c=>c===4?[9]:[],forbiddenTypesFn:c=>c===4?['Quest']:[],moveFn:(m,d)=>{nativeCalls.push(['move',m,d]);for(const rows of containers.values())for(const row of rows){let i=row.indexOf(m);if(i!==-1)row[i]=undefined;}containers.get(d)[0].push(m);},equipFn:m=>{nativeCalls.push(['equip',m]);if(maps.get(m).get('type')!=='Head')return;for(const row of containers.get(1)){let i=row.indexOf(m);if(i!==-1)row[i]=undefined;}containers.get(5)[0].push(m);}});
 for(let c=1;c<=5;c++)containers.set(c,[[undefined,undefined,undefined,undefined,undefined,undefined]]);
 globals.set('__INVENTORY',1);globals.set('__CONTAINER_BANK__',3);globals.set('__EQUIPMENT',{head:0,body:1});globals.set('__PLAYER_INFO',{container:5});
@@ -191,7 +191,7 @@ for(let i=0;i<605;i++) context.MT_Log(s,`trace ${i}`);
 equal(s.report.length,600,'bounded trace');equal(s.discarded,5,'dropped line count');check(s.report[0].includes('trace 5'));
 context.MT_Reason(s,'test-rejection');context.MT_Reason(s,'test-rejection');equal(s.reasons['test-rejection'],2);
 let clipboard='';context.clipboard_set_text=v=>{clipboard=v;};s.initPhase='ready';context.MT_Report(s);
-check(clipboard.includes('Mouse Tweaks 1.0.8'));check(clipboard.includes('test-rejection=2'));
+check(clipboard.includes('Mouse Tweaks 1.0.9'));check(clipboard.includes('test-rejection=2'));
 check(clipboard.includes('Cursor map=') && clipboard.includes('qty=9 cap=999'));
 check(clipboard.includes('id=201 qty=37 cap=999'));check(clipboard.includes('id=202 qty=11 cap=999'));
 check(clipboard.includes('--- Trace ---'));check(clipboard.includes('discarded='));
@@ -287,7 +287,7 @@ console.log(`Seas of Fortune setup: ${cases} assertions passed`);
 const GUI=9000, RENDERER=9001, PRE=9002;
 context.objGUIIngameController=GUI;
 context.keyboard_check_pressed=()=>false;
-context.vk_f6=117;context.vk_f7=118;context.vk_f8=119;context.mouse_wheel_up=()=>false;context.mouse_wheel_down=()=>false;
+context.vk_f6=117;context.vk_f7=118;context.vk_f8=119;context.vk_f9=120;context.vk_f10=121;context.mouse_wheel_up=()=>false;context.mouse_wheel_down=()=>false;
 context.mouse_check_button=()=>false;
 context.window_has_focus=()=>true;
 context.file_exists=()=>false;
@@ -302,7 +302,7 @@ context.ModInstance.Find=name=>objects.get(name==='MouseTweaks'?RENDERER:name===
 context.ModInstance.Exists=o=>context.instance_exists(o);
 context.ModInstance.Create=(name,a,b,c,draw)=>{if(name==='MouseTweaks.PreDraw'){equal(draw,'MT_PreRender');objects.set(PRE,{depth:0});return;}equal(name,'MouseTweaks');equal(draw,'MT_Draw');created++;if(!deferred)objects.set(RENDERER,{depth:0});};
 context.method=(_self,index)=>{const name=[...assets].find(([k,v])=>v===index)?.[0];return name==='net_is_connected'||name==='container_get_open'?()=>false:()=>undefined;};
-function freshBoot(){globals.delete('__MouseTweaks');objects.delete(GUI);objects.delete(RENDERER);objects.delete(PRE);return context.MT_State();}
+function freshBoot(){globals.delete('__MouseTweaks');objects.delete(GUI);objects.delete(RENDERER);objects.delete(PRE);const st=context.MT_State();st.scan.passive=false;return st;}
 let boot=freshBoot();
 hooks.update();equal(boot.loadEvents,0);equal(boot.initPhase,'waiting-world');check(!boot.ready);equal(created,0);check(diskTrace.some(l=>l.includes('First update')));
 hooks.update();equal(boot.initAttempts,0);equal(created,0);
@@ -430,3 +430,60 @@ context.mouse_wheel_up=()=>true;context.MT_CaptureWheel(s);equal(s.rawWheel,0,'c
 context.mouse_wheel_up=()=>false;context.mouse_wheel_down=()=>false;context.MT_CaptureWheel(s);equal(s.rawWheel,0);
 context.MT_Reset(s);equal(s.wheelCandidate,undefined);
 console.log(`With per-operation feedback, first-click and wheel regressions: ${cases} simulated assertions passed`);
+
+// Read-only runtime scanner: real field/key traversal, metadata, recursion, redaction and passive lifecycle.
+const scanMap=90000, scanItem=90001, scanGrid=90002, scanList=90003, scanRegistry=90004;
+const scanGrids=new Map([[scanGrid,[[scanItem,undefined],[undefined,scanItem]]]]);
+const scanLists=new Map([[scanList,[scanMap,scanItem]]]);
+maps.set(scanMap,new Map([[0,17],[9,2],[10,3],[45,1234],[46,1235],[77,scanGrid],[78,scanList],[79,scanMap],['private-key','private-value']]));
+maps.set(scanItem,new Map([[0,2],[6,999],[125,12]]));
+const scannerMethod=()=>{throw Error('scanner must not invoke discovered method')};
+maps.set(scanRegistry,new Map([['container_item_move',{argCount:2,fn:scannerMethod}],['ds_map_size',scannerMethod],['auth_token','not exported']]));
+const existingString=context.string;
+context.string=v=>v===scanMap||v===scanItem||v===scanRegistry?`ref ds_map ${v}`:v===scanGrid?`ref ds_grid ${v}`:v===scanList?`ref ds_list ${v}`:existingString(v);
+context.string_pos=(a,b)=>b.indexOf(a)+1;context.string_lower=s=>s.toLowerCase();context.is_string=v=>typeof v==='string';
+context.variable_struct_get_names=o=>Object.keys(o);context.variable_instance_get_names=o=>Object.keys(o);context.instance_number=o=>objects.has(o)?1:0;
+context.ds_type_grid=2;context.ds_type_list=3;context.ds_exists=(v,t)=>t===2?scanGrids.has(v):t===3?scanLists.has(v):maps.has(v)||containers.has(v);
+context.ds_map_size=v=>maps.get(v)?.size??0;context.ds_map_find_first=v=>maps.get(v)?.keys().next().value;context.ds_map_find_next=(v,k)=>{const a=[...(maps.get(v)?.keys()??[])];return a[a.indexOf(k)+1];};
+context.ds_grid_width=v=>scanGrids.get(v)[0].length;context.ds_grid_height=v=>scanGrids.get(v).length;context.ds_grid_get=(v,i,j)=>scanGrids.get(v)[j][i];
+context.ds_list_size=v=>scanLists.get(v).length;context.ds_list_find_value=(v,i)=>scanLists.get(v)[i];
+context.method_get_index=v=>v===scannerMethod?9876:1234;context.method_get_self=()=>({});
+const cycle={x:22};cycle.self=cycle;
+globals.set('__INVENTORY',scanMap);globals.set('__CONTAINER__HOVER_CONTAINER',scanMap);globals.set('__CONTAINER__HOVER_ITEM_MAP',scanItem);globals.set('__CONTAINER__PICKED_ITEM_MAP',scanItem);
+globals.set('__CONTAINER__HOVER_ITEM_MAP_UPDATED',true);globals.set('__CONTAINER_SURFACE_ITEM_QUEUE',{itemMap:scanItem});
+globals.set('__PLAYER_INFO',{container:scanMap,playerName:'do-not-export',account_id:777777});globals.set('__GAMEPADNAV',cycle);globals.set('__QUICKSLOT',{selected:3,selectedShow:3});globals.set('live_api_func_map',scanRegistry);globals.set('Container',{GetItem:scannerMethod});
+globals.set('live_live_globals',{Container:{Exists:scannerMethod},secret_token:'hidden'});
+objects.set(GUI,{depth:-2000,container:scanMap,geometry:[1,2,3,4],password:123456,method:scannerMethod});
+const oldAssetLookup=context.asset_get_index;context.asset_get_index=name=>name==='objGUIIngameController'?GUI:name==='container_item_move'?9876:oldAssetLookup(name);
+const oldScanGet=context.Container.GetItem, oldItemRead=context.Item.GetProperty;let scannerNativeInvocations=0;
+context.Container.GetItem=context.Item.GetProperty=()=>{scannerNativeInvocations++;throw Error('scanner must read raw metadata only');};
+s.scan=context.MT_ScanState();check(s.scan.passive,'scanner defaults to native-only');s.frame=2000;s.diag=context.MT_DiagState();
+const rawDump=context.MT_ScanBuild(s,'fixture',true);
+check(rawDump.includes('global.__INVENTORY = ref ds_map 90000 map size='),'actual map traversal');
+check(rawDump.includes('global.__INVENTORY[9] = 2'));check(rawDump.includes('global.__INVENTORY[10] = 3'));
+check(rawDump.includes('grid 2x2'));check(rawDump.includes('list size=2'));check(rawDump.includes('alias of global.__INVENTORY'),'cyclic/aliased maps not repeatedly expanded');
+check(rawDump.includes('global.__GAMEPADNAV.self = alias of global.__GAMEPADNAV'),'cyclic structs');
+check(rawDump.includes('method index=9876 receiver=struct'),'method identity without invocation');
+check(rawDump.includes('object.objGUIIngameController index=9000 instances=1'));check(rawDump.includes('.geometry = array size=4'));
+check(rawDump.includes('script.container_item_move index=9876'));check(rawDump.includes('registry.live_api_func_map.key=container_item_move'));
+check(rawDump.includes('registry.live_api_func_map.entry.container_item_move.argCount = 2'));
+check(rawDump.includes('registry.live_live_globals.key=Container'));check(rawDump.includes('global.Container.GetItem = method index=9876'));check(rawDump.includes('api.Container = struct fields='));
+check(rawDump.includes('global.__PLAYER_INFO.container'));check(!rawDump.includes('do-not-export'));check(!rawDump.includes('777777'));check(!rawDump.includes('123456'));check(!rawDump.includes('private-value'));check(!rawDump.includes('private-key'));check(!rawDump.includes('not exported'));check(!rawDump.includes('hidden'));
+check(rawDump.includes('errors=0'),'snapshot succeeds in fixture');equal(scannerNativeInvocations,0);
+// Bounded and recoverable export, with all snapshots kept in the same file.
+context.MT_ScanCapture(s,'first',true,true);check(s.scan.catalogWritten);check(clipboard.includes('=== Mouse Tweaks runtime scan v1 ==='));check(outputFiles.get('MouseTweaks-runtime-scan.txt').includes('label=first'));
+context.MT_ScanCapture(s,'second',false,false);check(outputFiles.get('MouseTweaks-runtime-scan.txt').includes('label=first'));check(outputFiles.get('MouseTweaks-runtime-scan.txt').includes('label=second'));equal(s.scan.count,2);
+const oldScannerClipboard=context.clipboard_set_text;context.clipboard_set_text=()=>{throw Error('clipboard locked');};context.MT_ScanCapture(s,'clipboard failure',false,true);check(outputFiles.get('MouseTweaks-runtime-scan.txt').includes('label=clipboard failure'));check(s.scan.error.includes('clipboard'));context.clipboard_set_text=oldScannerClipboard;
+const oldScannerAppend=context.file_text_open_append;context.file_text_open_append=()=>-1;context.MT_ScanCapture(s,'disk failure',false,true);check(clipboard.includes('label=disk failure'));check(s.scan.error.includes('open failed'));context.file_text_open_append=oldScannerAppend;
+// Runtime phase sampling logs the real native hover, including empty cells and original wheel pulses.
+context.mouse_check_button=()=>false;context.keyboard_check=()=>false;context.mouse_wheel_up=()=>true;context.mouse_wheel_down=()=>false;
+context.MT_ScanHover(s,'renderer-post');check(s.diag.ring.some(x=>x.includes('runtime-hover-renderer-post')&&x.includes('i=2 j=3')&&x.includes('wheel-phase=true/false')));
+globals.set('__CONTAINER__HOVER_ITEM_MAP',undefined);globals.set('__CONTAINER_SURFACE_ITEM_QUEUE',undefined);context.mouse_wheel_up=()=>false;context.MT_ScanHover(s,'renderer-post');check(s.diag.ring.some(x=>x.includes('runtime-hover-renderer-post')&&x.includes('hover=undefined')&&x.includes('i=2 j=3')));
+// Passive mode never calls gameplay API initialization or processes input, and release gate blocks a half-completed gesture.
+const oldReady=context.MT_EnsureReady;let readinessCalls=0;context.MT_EnsureReady=()=>{readinessCalls++;return false;};
+const oldObservers=context.MT_ScanEnsureObservers;context.MT_ScanEnsureObservers=()=>{};s.scan.catalogWritten=false;
+context.keyboard_check_pressed=()=>false;globals.set('__K_MENU_LEFT_CLICK_PRESSED',true);context.mouse_check_button=()=>true;
+context.MT_UpdateFrame(s);context.MT_PreDraw();context.MT_Draw();equal(readinessCalls,0);equal(globals.get('__K_MENU_LEFT_CLICK_PRESSED'),true);equal(scannerNativeInvocations,0);
+context.MT_ScanToggle(s);check(!s.scan.passive);check(s.scan.resumeGate);context.MT_UpdateFrame(s);equal(readinessCalls,0);context.mouse_check_button=()=>false;context.MT_UpdateFrame(s);check(!s.scan.resumeGate);equal(readinessCalls,0);context.MT_UpdateFrame(s);equal(readinessCalls,1);
+context.MT_EnsureReady=oldReady;context.MT_ScanEnsureObservers=oldObservers;context.Container.GetItem=oldScanGet;context.Item.GetProperty=oldItemRead;context.asset_get_index=oldAssetLookup;
+console.log(`With read-only runtime scanner and passive lifecycle: ${cases} simulated assertions passed`);

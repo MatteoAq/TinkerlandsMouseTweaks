@@ -1,17 +1,15 @@
-# Diagnostics (experimental 1.0.8)
+# Runtime diagnostics (experimental 1.0.9)
 
-Capture is enabled by default. No data is sent over the network.
+The default mode observes the game without executing Mouse Tweaks gestures. No data is sent over the network.
 
-- F6 pauses/resumes capture and saves a checkpoint when paused.
-- F7 inserts a numbered marker and saves a checkpoint.
-- F8 copies and writes the report.
+- F6 pauses or resumes detailed event tracing.
+- F7 records a marker and checkpoint.
+- F8 exports the diagnostic report and a runtime snapshot.
+- F9 captures the runtime environment and copies the scan to the clipboard.
+- F10 toggles experimental gestures after input is released. Leave them disabled when observing native behavior.
 
-Attach `MouseTweaks-trace.txt`, `MouseTweaks-diagnostics.txt`, `MouseTweaks-startup.log` and the game crash log where available. Files are relative to the game's normal file API location. Save them before restarting because a new session may overwrite previous output.
+Enter a world, open the inventory and press F9. Exercise native inventory controls, hover empty and occupied cells, scroll both directions, and visit other container interfaces. Press F7 in each interface and F8 before leaving the game. After the first explicit full scan, context changes trigger additional snapshots.
 
-The trace records observed input, GUI phases, route, resolved tooltip slots, cached cursor data, native operation attempts, reported quantity changes and rejection reasons. Item fields are limited to map identifier, item ID, quantity and capacity. No additional inventory getters are issued by diagnostic formatting in draw callbacks. Explicit F7/F8 snapshots retain the existing update-context inventory reads. Native hover probes and anchor interception are disabled, so their geometry is not observed. An event fault requests a trace flush at the next update; fatal native crashes may still lose pending events.
+Attach `MouseTweaks-runtime-scan.txt` and `MouseTweaks-trace.txt`; also attach `MouseTweaks-diagnostics.txt`, `MouseTweaks-startup.log` or a crash log when available. The game's relative-file API determines their location. Save before restarting.
 
-The report retains up to 4096 detailed events. Each record is capped at 1800 characters, with snapshots split into chunks. The session trace is capped at 12 million characters and the pending queue at 512 records. Counters report overwrites, drops and I/O failures. Flush occurs at 128 pending events, explicit checkpoints, initialization and route transitions. File and clipboard export are independent.
-
-Start with only Mouse Tweaks enabled. Verify world entry and opening the inventory before reproducing wheel and shift-drag failures. Use F7 between cases, then F8. Even distribution and unverified empty-slot detection are disabled in this safety build. Apollo/runtime compatibility remains unverified.
-
-Raw wheel direction is captured at update entry. `wheel-target` records a retained or conflicting hover target, and `move-sound` records per-operation feedback requests. The `native-container-fields` record observes container map fields only; these values are not used to authorize a transfer. Sound request counts are not proof of audible playback.
+The scanner records technical global names and presence, selected technical roots, actual fields of relevant instances and structs, typed DS maps/lists/grids, object and asset indices, method metadata and accessible runtime API registries. It does not invoke discovered gameplay methods or modify game data. It is not a complete process memory dump or native source decompiler. Candidate names from the executable and data file are explicitly distinguished from live observations. String values and sensitive fields are restricted. Recursion, node counts, value sizes and file size are bounded; truncations and errors are reported. Live Apollo parser and runtime compatibility are not yet verified.
