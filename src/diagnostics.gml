@@ -69,8 +69,12 @@ function MT_DiagSignals() {
 function MT_DiagSampleBody(_s, _phase) {
     var _l = mouse_check_button(mb_left);
     var _r = mouse_check_button(mb_right);
-    var _up = mouse_wheel_up();
-    var _down = mouse_wheel_down();
+    var _up = _s.rawWheelUp;
+    var _down = _s.rawWheelDown;
+    if (_phase != "update-exit") {
+        _up = mouse_wheel_up();
+        _down = mouse_wheel_down();
+    }
     var _shift = keyboard_check(vk_shift);
     var _alt = keyboard_check(vk_alt);
     var _ctrl = keyboard_check(vk_control);
@@ -160,7 +164,7 @@ function MT_DiagFlush(_s, _force) {
     if (array_length(_d.tracePending) == 0) return;
     if (!_force && (array_length(_d.tracePending) < 128 || _d.traceError != "")) return;
     var _out = "";
-    if (!_d.traceStarted) _out = "Mouse Tweaks 1.0.7 diagnostic trace" + chr(10);
+    if (!_d.traceStarted) _out = "Mouse Tweaks 1.0.8 diagnostic trace" + chr(10);
     var _written = 0;
     for (var _i = 0; _i < array_length(_d.tracePending); _i++) {
         var _line = _d.tracePending[_i] + chr(10);

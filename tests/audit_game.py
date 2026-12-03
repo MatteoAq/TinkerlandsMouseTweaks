@@ -50,6 +50,19 @@ with (path / 'tinkerlands.exe').open('rb') as exe, mmap.mmap(exe.fileno(), 0, ac
             assert data[offset:offset+3] == b'\x48\x8d\x15'
             assert rva + 7 + struct.unpack_from('<i', data, offset+3)[0] == expected
         print('Drop-one quantity and stack capacity references verified: 125 / 6')
+        # Read-only container fields used in the feedback and diagnostic paths.
+        for rva, key in ((0xbb3a830, 45), (0xbb3a7f0, 46), (0xbb3a960, 9), (0xbb3a8c0, 10)):
+            assert struct.unpack_from('<QII', data, rva_to_offset(rva)) == (key, 0, 10)
+        for rva, target in ((0x10be1a4, 0xbb3a830), (0x10be3d4, 0xbb3a7f0), (0x10b97d4, 0xbb3a960), (0x10b9a04, 0xbb3a8c0)):
+            offset = rva_to_offset(rva)
+            assert data[offset:offset+3] == b'\x48\x8d\x15'
+            assert rva + 7 + struct.unpack_from('<i', data, offset+3)[0] == target
+        for rva, target in ((0x10e8dd3, 0x10be0f0), (0x10e8e09, 0x93fb590), (0x10e916c, 0x10be0f0), (0x10e91a2, 0x93fb590), (0x10e9744, 0x10be0f0), (0x10e977a, 0x93fb590)):
+            offset = rva_to_offset(rva)
+            assert data[offset] == 0xe8
+            assert rva + 5 + struct.unpack_from('<i', data, offset+1)[0] == target
+        assert data.find(b'__CONTAINER__HOVER_CONTAINER\0') >= 0
+        print('Container sound/hover keys and native move-to-sound call sites verified')
     else:
         print('Unknown EXE: item-map layout not verified')
         sys.exit(1)

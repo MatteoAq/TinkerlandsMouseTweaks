@@ -41,3 +41,7 @@ F8 reports hook installations, actual anchor calls, confirmed layouts and pre-GU
 ## 1.0.7 safety changes
 
 The navigation-method replacement described above is historical and has been removed. The native hover getters are not invoked until their receiver and argument contracts can be established. Their asset indices may be logged for identification only. Geometry-dependent distribution is disabled. Symbol existence alone does not establish a callable method or its instance context.
+
+## 1.0.8 sound and hover fields
+
+The audited `container_get_sound_pickup` and `container_get_sound_drop` implementations (RVAs `0x10be0f0` and `0x10be320`) read container map keys 45 and 46. Native `container_item_move` invokes the pickup-sound getter on the destination and calls `sound` (RVA `0x93fb590`) at three statically verified call sites. The game sound wrapper checks SFX state and uses native audio playback. The mod requests it after successful logical operations only; playback and any duplicate audio behavior require live testing. `container_get_cell_hover_i/j` read keys 9 and 10; `container_get_global_hover_container` reads `__CONTAINER__HOVER_CONTAINER`. These are observed directly for diagnostics, not used as a verified slot geometry contract. The audit script verifies the instruction references against the exact supported executable.

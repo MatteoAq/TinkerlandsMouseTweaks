@@ -1,22 +1,24 @@
 # Development status
 
-Baseline: 1.0.7 safety/diagnostic build targeting Seas of Fortune.
+Baseline: 1.0.8 experimental build targeting Seas of Fortune.
 
 | Check | Status |
 | --- | --- |
-| Static game interface audit | 15 remaining bound native script symbols, 32 GUI object names; game hashes unchanged |
-| Mock assertions | 602 passed |
+| Static game interface audit | 16 bound native script symbols, 32 GUI object names; game hashes unchanged |
+| Mock assertions | 654 passed (602 baseline + 52 regressions) |
 | ZIP encoding and integrity | Passed |
-| Actual Apollo load, gameplay, fixture loading, third-party compatibility | Not run |
+| Actual Apollo load and world entry | Observed on 1.0.7; 1.0.8 unverified |
+| Gameplay | Shift-drag observed on 1.0.7; other gestures not confirmed; 1.0.8 pending |
 
-## Crash isolation
+## Changes in 1.0.8
 
-A native Draw Event crash (`current self is not an instance`) was reported with 1.0.6. The precise failing call is not established by the crash message. 1.0.7 removes the native navigation-method replacement, disables speculative native hover calls and leaves unresolved slot geometry inactive. Diagnostics record existing values rather than issuing extra inventory getters inside draw callbacks. Automatic fault capture schedules a flush in the update callback. F6/F7/F8 remain available.
+Request native container sound after successful logical transfers, reject redundant first-press dispatch when the pre-press snapshot indicates native inventory changes, and retain a same-position validated wheel target if the GUI does not refresh its tooltip. Sample the raw wheel directions before processing input. Read native hover container fields for diagnostics only. No native navigation-method replacement or speculative hover getter invocation.
 
 ## Known limitations
 
 - Tooltip-based occupied-slot detection and the previous-frame hover fallback remain limited. Even distribution is disabled until a safe geometry contract is available. Empty-slot gesture support is incomplete.
-- Native transfer receiver/argument contracts and input event order still need live confirmation. Wheel-up failure is unresolved.
-- Multiplayer is disabled. Optional integration adapters have not been verified together in-game.
+- Collection, matching shift-drag and right-drag with held items remain unverified. The native tooltip is not sufficient in those states.
+- Wheel-up failure is unresolved in live gameplay; the available 1.0.7 diagnostic session contained no wheel pulses. Sound playback is not yet verified in-game.
+- Multiplayer is disabled. Third-party compatibility is unverified.
 
 See [diagnostics](DIAGNOSTICS.md), [interface audit](INTERFACES.md) and [gameplay matrix](TEST_MATRIX.ru.md).

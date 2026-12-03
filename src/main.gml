@@ -1,7 +1,7 @@
 function MT_State() {
     if (!variable_global_exists("__MouseTweaks") || is_undefined(variable_global_get("__MouseTweaks"))) {
         variable_global_set("__MouseTweaks", {
-            diag: MT_DiagState(), ready: false, stopped: false, gamepadFn: undefined, gamepadBlocked: false, gamepadRelease: false, navFn: undefined, anchorNav: undefined, anchorOwner: undefined, anchorSaved: undefined, anchorCalls: 0, anchorInstalls: 0, anchorLastCount: -1, preFrame: -1, preRenderer: noone, preRequested: false, anchorOriginal: undefined, anchorProxy: undefined, anchorCapture: false, anchorUnavailable: true, anchors: [], anchorFrame: -1, grids: [], gridKnown: [], gridFrame: -1, gridWidth: 0, gridHeight: 0, gridScale: undefined, spread: [], spreadQty: 0, spreadCaptured: false, initPhase: "waiting", initAttempts: 0, loadEvents: 0, worldEvents: 0, renderer: noone, rendererRequested: false, rendererFrame: -1, startupLog: false, compatOwner: "", compatHeld: false, compatDelegations: 0, compatSettingsApi: undefined, compatSettings: false, quantityKey: 125, operation: 0, opFailed: false, failures: [0, 0, 0, 0, 0, 0], gestures: [0, 0, 0, 0, 0, 0], completed: [0, 0, 0, 0, 0, 0], wheelMisses: 0, wheelCaptured: 0, wheelKeyClears: 0, wheelOwnedFrame: -1, wheelSelected: "", wheelTransfer: false, lastFailure: "", wheelX: 0, wheelY: 0, frame: 0, updateCount: 0, drawCount: 0,
+            diag: MT_DiagState(), soundFn: undefined, soundRequests: 0, soundErrors: 0, rawWheelUp: false, rawWheelDown: false, rawWheel: 0, wheelCandidate: undefined, ready: false, stopped: false, gamepadFn: undefined, gamepadBlocked: false, gamepadRelease: false, navFn: undefined, anchorNav: undefined, anchorOwner: undefined, anchorSaved: undefined, anchorCalls: 0, anchorInstalls: 0, anchorLastCount: -1, preFrame: -1, preRenderer: noone, preRequested: false, anchorOriginal: undefined, anchorProxy: undefined, anchorCapture: false, anchorUnavailable: true, anchors: [], anchorFrame: -1, grids: [], gridKnown: [], gridFrame: -1, gridWidth: 0, gridHeight: 0, gridScale: undefined, spread: [], spreadQty: 0, spreadCaptured: false, initPhase: "waiting", initAttempts: 0, loadEvents: 0, worldEvents: 0, renderer: noone, rendererRequested: false, rendererFrame: -1, startupLog: false, compatOwner: "", compatHeld: false, compatDelegations: 0, compatSettingsApi: undefined, compatSettings: false, quantityKey: 125, operation: 0, opFailed: false, failures: [0, 0, 0, 0, 0, 0], gestures: [0, 0, 0, 0, 0, 0], completed: [0, 0, 0, 0, 0, 0], wheelMisses: 0, wheelCaptured: 0, wheelKeyClears: 0, wheelOwnedFrame: -1, wheelSelected: "", wheelTransfer: false, lastFailure: "", wheelX: 0, wheelY: 0, frame: 0, updateCount: 0, drawCount: 0,
             queueCount: 0, slotCount: 0, moves: 0, report: [], status: "Loaded", traceCount: 0, discarded: 0, sessionFaults: 0, reasons: {}, reasonNames: [], lastTrace: "", lastContext: "", lastInput: "", lastHoverKey: "", iniOpened: false, mark: 0,
             inventory: undefined, equipment: undefined, chest: undefined, special: [], specialController: noone, specialSpecs: [], route: "", controller: noone, lastQueue: undefined, hover: undefined,
             active: false, mode: 0, filter: undefined, right: false, firstSlot: undefined, captured: false, captureKey: "", snapshot: [], wheel: 0, wheelSlot: undefined, wheelDirection: 0, pendingCollect: false, lastSlot: "", lastHoverX: 0, lastHoverY: 0, left: false,
@@ -73,6 +73,7 @@ function MT_Reset(_s) {
     _s.wheel = 0;
     _s.wheelOwnedFrame = -1;
     _s.wheelSlot = undefined;
+    _s.wheelCandidate = undefined;
     _s.wheelDirection = 0;
     _s.snapshot = [];
     _s.pendingCollect = false;
@@ -849,6 +850,38 @@ function MT_Visit(_s, _slot) {
     MT_Log(_s, "Move " + _s.route + " " + _key + " -> " + string(_dst) + " item=" + string(_id) + " " + string(_before) + " -> " + string(_after));
 }
 
+// YYC container_get_sound_pickup/drop read keys 45/46; native item_move calls sound(asset).
+// Request feedback once for each verified logical operation, not on mouse-down or rejection.
+function MT_MoveFeedback(_s, _container, _drop) {
+    if (is_undefined(_s.soundFn) || !MT_Map(_container)) return;
+    var _key = 45;
+    if (_drop) _key = 46;
+    if (!ds_map_exists(_container, _key)) {
+        MT_DiagRecord(_s, "move-sound", "container sound field missing", true);
+        return;
+    }
+    var _asset = ds_map_find_value(_container, _key);
+    if (is_undefined(_asset)) return;
+    if (is_numeric(_asset) && _asset < 0) return;
+    if (is_array(_asset) && array_length(_asset) == 0) return;
+    var _fn = _s.soundFn;
+    try {
+        _fn(_asset);
+        _s.soundRequests += 1;
+        MT_DiagRecord(_s, "move-sound", "request=" + string(_s.soundRequests) + " container=" + string(_container) + " key=" + string(_key), false);
+    } catch (_e) {
+        _s.soundErrors += 1;
+        _s.soundFn = undefined;
+        MT_Log(_s, "Move sound disabled after error: " + string(_e));
+    }
+}
+
+function MT_ShiftDestination(_s, _slot) {
+    if ((_s.route == "inventory" || _s.route == "special") && _slot.c == _s.inventory) return _s.inventory;
+    if (_slot.c == _s.inventory) return _s.chest;
+    return _s.inventory;
+}
+
 function MT_Execute(_s, _slot) {
     if (!MT_CompatGate(_s)) return;
     if (!MT_SlotLive(_s, _slot)) { MT_Reason(_s, "gesture-slot-closed"); return; }
@@ -869,7 +902,12 @@ function MT_Execute(_s, _slot) {
         }
     } catch (_e) { MT_Fault(_s, string(_e)); }
     MT_DiagNative(_s, "gesture", "after", _slot);
-    if (_kind >= 1 && _kind <= 3 && _s.moves > _before) _s.completed[_kind] += _s.moves - _before;
+    if (_kind >= 1 && _kind <= 3 && _s.moves > _before) {
+        _s.completed[_kind] += _s.moves - _before;
+        var _soundContainer = _slot.c;
+        if (_kind == 1) _soundContainer = MT_ShiftDestination(_s, _slot);
+        MT_MoveFeedback(_s, _soundContainer, _kind == 3);
+    }
     if (_s.moves == _before && !_s.opFailed) MT_Reason(_s, "gesture-no-change-" + string(_kind));
     _s.operation = 0;
     if (_s.opFailed) MT_Reset(_s);
@@ -886,7 +924,14 @@ function MT_RunWheel(_s, _slot, _direction) {
     try { MT_Wheel(_s, _slot, _direction); }
     catch (_e) { MT_Fault(_s, string(_e)); }
     MT_DiagNative(_s, "wheel", "after", _slot);
-    if (_s.moves > _before) _s.completed[4] += _s.moves - _before;
+    if (_s.moves > _before) {
+        _s.completed[4] += _s.moves - _before;
+        var _pull = _direction > 0;
+        if (_s.settings.reverse) _pull = !_pull;
+        var _soundContainer = _slot.c;
+        if (!_pull) _soundContainer = MT_ShiftDestination(_s, _slot);
+        MT_MoveFeedback(_s, _soundContainer, false);
+    }
     else if (!_s.opFailed) MT_Reason(_s, "wheel-no-change");
     _s.operation = 0;
 }
@@ -911,6 +956,33 @@ function MT_Snapshot(_s) {
         }
     }
     return _result;
+}
+
+// Inspect the snapshot taken BEFORE the native click, in the next update.
+// A decreased source means the first click has already changed inventory; do not
+// dispatch a stale tooltip pointing at the map's new location back across the pair.
+function MT_FirstNativeChanged(_s, _held) {
+    if (_s.mode != 1 || !is_undefined(_s.filter) || !MT_Empty(_held) || _s.frame != _s.pressFrame + 1) return false;
+    var _n = array_length(_s.snapshot);
+    for (var _i = 0; _i < _n; _i++) {
+        var _old = _s.snapshot[_i];
+        if (!MT_SlotLive(_s, _old)) continue;
+        var _now = MT_At(_old);
+        if (_now == _old.item && MT_Quantity(_now) >= _old.qty) continue;
+        _s.firstSlot = undefined;
+        _s.queuedSlot = undefined;
+        _s.pending = false;
+        _s.captured = false;
+        _s.active = true;
+        _s.lastSlot = MT_SlotKey(_old);
+        var _h = _s.hover;
+        if (!is_undefined(_h) && _h.frame == _s.pressFrame) _s.lastSlot = MT_SlotKey(_h.slot);
+        _s.lastHoverX = _s.pressX;
+        _s.lastHoverY = _s.pressY;
+        MT_Log(_s, "Native first click changed source=" + MT_SlotKey(_old) + "; redundant dispatch skipped");
+        return true;
+    }
+    return false;
 }
 
 function MT_RecoverFirst(_s) {
@@ -953,6 +1025,27 @@ function MT_ConsumeWheelKeys(_s) {
             _s.wheelKeyClears += 1;
         }
     }
+}
+
+function MT_CaptureWheel(_s) {
+    _s.rawWheelUp = mouse_wheel_up();
+    _s.rawWheelDown = mouse_wheel_down();
+    _s.rawWheel = 0;
+    if (_s.rawWheelUp && !_s.rawWheelDown) _s.rawWheel = 1;
+    if (_s.rawWheelDown && !_s.rawWheelUp) _s.rawWheel = -1;
+    if (_s.rawWheelUp || _s.rawWheelDown) MT_DiagRecord(_s, "wheel-raw", "up=" + string(_s.rawWheelUp) + " down=" + string(_s.rawWheelDown) + " status=" + _s.status, false);
+}
+
+function MT_WheelTarget(_s, _fresh, _x, _y) {
+    var _candidate = _s.wheelCandidate;
+    if (is_undefined(_candidate)) return _fresh;
+    if (_s.wheelOwnedFrame != _s.frame || abs(_s.wheelX - _x) > 1 || abs(_s.wheelY - _y) > 1 || !MT_SlotLive(_s, _candidate) || MT_At(_candidate) != _candidate.item) return _fresh;
+    if (!is_undefined(_fresh) && MT_SlotKey(_fresh) != MT_SlotKey(_candidate)) {
+        MT_Reason(_s, "wheel-hover-disagreement");
+        return undefined;
+    }
+    if (is_undefined(_fresh)) MT_DiagRecord(_s, "wheel-target", "retained pre-GUI candidate " + MT_SlotKey(_candidate), false);
+    return _candidate;
 }
 
 function MT_ClaimWheel(_s, _slot) {
@@ -1031,7 +1124,7 @@ function MT_ReportSnapshot(_s) {
 }
 
 function MT_Report(_s, _copy = true) {
-    var _out = "Mouse Tweaks 1.0.7" + chr(10) + "Status: " + _s.status + chr(10);
+    var _out = "Mouse Tweaks 1.0.8" + chr(10) + "Status: " + _s.status + chr(10);
     _out += "Init=" + _s.initPhase + " ready=" + string(_s.ready) + " stopped=" + string(_s.stopped) + " attempts=" + string(_s.initAttempts) + " loadEvents=" + string(_s.loadEvents) + " worldEvents=" + string(_s.worldEvents) + " renderer=" + string(_s.renderer) + chr(10);
     _out += "Compatibility owner=" + _s.compatOwner + " delegations=" + string(_s.compatDelegations) + " QoL settings=" + string(_s.compatSettings) + chr(10);
     try { _out += MT_CompatReport() + chr(10); } catch (_e) { _out += "Compatibility detection unavailable" + chr(10); }
@@ -1059,6 +1152,7 @@ function MT_Report(_s, _copy = true) {
     } else _out += "Initialization incomplete; native inventory not queried" + chr(10);
     _out += "--- Native anchor coordinates ---" + chr(10);
     for (var _i = 0; _i < min(160, array_length(_s.anchors)); _i++) _out += string(_i) + ": " + string(_s.anchors[_i].x) + "," + string(_s.anchors[_i].y) + chr(10);
+    _out += "Move sound requests=" + string(_s.soundRequests) + " errors=" + string(_s.soundErrors) + chr(10);
     _out += "--- Trace ---" + chr(10);
     for (var _i = 0; _i < array_length(_s.report); _i++) _out += _s.report[_i] + chr(10);
     MT_DiagExport(_s, _out, _copy);
@@ -1117,6 +1211,7 @@ function MT_Setup(_s) {
         return;
     }
     _s.moveFn = MT_Native("container_item_move");
+    _s.soundFn = MT_Native("sound");
     _s.positionFn = MT_Native("container_item_move_position");
     _s.pickupFn = MT_Native("container_item_pickup");
     _s.dropFn = MT_Native("container_item_drop_one");
@@ -1168,6 +1263,20 @@ function MT_Setup(_s) {
     MT_Log(_s, "Unsafe native hover and anchor hooks disabled");
     MT_Log(_s, "Target=Seas of Fortune Backpack=" + string(_s.backpackObject >= 0));
     MT_Log(_s, "Bank=" + string(!is_undefined(_s.coinFn) && _s.bankObject >= 0) + " Storage=" + string(_s.storageObject >= 0) + " Restrictions=" + string(!is_undefined(_s.forbiddenIdsFn) && !is_undefined(_s.forbiddenTypesFn)));
+}
+
+function MT_ObserveContainerFields(_s) {
+    if (!_s.diag.enabled) return;
+    var _c = MT_Global("__CONTAINER__HOVER_CONTAINER");
+    var _out = "hover=" + string(_c);
+    if (MT_Map(_c) && (_c == _s.inventory || _c == _s.chest || _c == _s.equipment)) {
+        var _keys = [0, 1, 3, 4, 7, 8, 9, 10, 19, 45, 46];
+        for (var _i = 0; _i < array_length(_keys); _i++) {
+            var _k = _keys[_i];
+            if (ds_map_exists(_c, _k)) _out += " k" + string(_k) + "=" + string(ds_map_find_value(_c, _k));
+        }
+    }
+    MT_DiagRecord(_s, "native-container-fields", _out, true);
 }
 
 function MT_UpdateBody(_s) {
@@ -1228,6 +1337,7 @@ function MT_UpdateBody(_s) {
     }
     _s.status = "Inventory open";
     if (!MT_CompatGate(_s)) return;
+    MT_ObserveContainerFields(_s);
     _s.x = device_mouse_x_to_gui(0);
     _s.y = device_mouse_y_to_gui(0);
     var _held = MT_Cursor(_s);
@@ -1243,6 +1353,7 @@ function MT_UpdateBody(_s) {
         if (MT_RecoverFirst(_s)) _held = MT_Cursor(_s);
     }
     if (_blocked) { MT_Reset(_s); return; }
+    MT_FirstNativeChanged(_s, _held);
     if (!is_undefined(_s.wheelSlot)) {
         var _ws = _s.wheelSlot;
         var _wd = _s.wheelDirection;
@@ -1308,11 +1419,17 @@ function MT_UpdateBody(_s) {
         MT_Reset(_s);
         if (_s.settings.wheel) {
             _s.wheelTransfer = !_shift && MT_Empty(_held);
-            _s.wheel = mouse_wheel_up() - mouse_wheel_down();
+            _s.wheel = _s.rawWheel;
             if (_s.wheel != 0) {
                 _s.gestures[4] += 1;
                 var _wheelHover = MT_PressSlot(_s, _s.x, _s.y);
-                if (!is_undefined(_wheelHover)) MT_ClaimWheel(_s, _wheelHover);
+                if (!is_undefined(_wheelHover)) {
+                    if (MT_ClaimWheel(_s, _wheelHover)) {
+                        _s.wheelCandidate = _wheelHover;
+                        _s.wheelX = _s.x;
+                        _s.wheelY = _s.y;
+                    }
+                }
                 MT_Log(_s, "Wheel input=" + string(_s.wheel) + " x=" + string(_s.x) + " y=" + string(_s.y));
             }
         } else _s.wheel = 0;
@@ -1351,7 +1468,7 @@ function MT_UpdateBody(_s) {
 
 function MT_BootTrace(_s, _message) {
     MT_Log(_s, "Init: " + _message);
-    var _line = "[Mouse Tweaks 1.0.7] " + _message;
+    var _line = "[Mouse Tweaks 1.0.8] " + _message;
     var _file = -1;
     try {
         show_debug_message(_line);
@@ -1468,6 +1585,7 @@ function MT_UpdateFrame(_s) {
     MT_EndAnchors(_s);
     _s.updateCount += 1;
     _s.frame += 1;
+    MT_CaptureWheel(_s);
     if (_s.updateCount == 1) MT_BootTrace(_s, "First update; loadEvents=" + string(_s.loadEvents));
     if (keyboard_check_pressed(vk_f6)) {
         if (_s.diag.enabled) {
@@ -1533,9 +1651,9 @@ function MT_DrawBody(_s) {
     }
     if (_s.wheel != 0) {
         var _direction = _s.wheel;
-        _s.wheel = 0;
-        if (!is_undefined(_slot)) {
-            MT_ClaimWheel(_s, _slot);
+        _slot = MT_WheelTarget(_s, _slot, _x, _y);
+        _s.wheelCandidate = undefined;
+        if (!is_undefined(_slot) && MT_ClaimWheel(_s, _slot)) {
             if (_s.wheelTransfer) {
                 _s.wheelSlot = _slot;
                 _s.wheelDirection = _direction;
@@ -1543,6 +1661,7 @@ function MT_DrawBody(_s) {
                 _s.wheelY = _y;
             } else MT_Reason(_s, "wheel-claimed-no-transfer-cursor-or-modifier");
         } else { _s.wheelMisses += 1; MT_Reason(_s, "wheel-no-slot"); }
+        _s.wheel = 0;
         return;
     }
     if (_s.mode == 0) return;

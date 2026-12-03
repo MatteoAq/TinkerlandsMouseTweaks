@@ -3,7 +3,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 root = Path(__file__).resolve().parent
-version = '1.0.7'
+version = '1.0.8'
 key = 'MouseTweaks@main'
 source = '\n'.join((root / p).read_text(encoding='utf-8') for p in ('src/diagnostics.gml', 'src/compat.gml', 'src/geometry.gml', 'src/main.gml'))
 record = {'key': key, 'id': 5731, 'event': 'E_CS_EVENT.None', 'code': source.replace(',', '#$#').replace('"', '%$%')}

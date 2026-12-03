@@ -191,7 +191,7 @@ for(let i=0;i<605;i++) context.MT_Log(s,`trace ${i}`);
 equal(s.report.length,600,'bounded trace');equal(s.discarded,5,'dropped line count');check(s.report[0].includes('trace 5'));
 context.MT_Reason(s,'test-rejection');context.MT_Reason(s,'test-rejection');equal(s.reasons['test-rejection'],2);
 let clipboard='';context.clipboard_set_text=v=>{clipboard=v;};s.initPhase='ready';context.MT_Report(s);
-check(clipboard.includes('Mouse Tweaks 1.0.7'));check(clipboard.includes('test-rejection=2'));
+check(clipboard.includes('Mouse Tweaks 1.0.8'));check(clipboard.includes('test-rejection=2'));
 check(clipboard.includes('Cursor map=') && clipboard.includes('qty=9 cap=999'));
 check(clipboard.includes('id=201 qty=37 cap=999'));check(clipboard.includes('id=202 qty=11 cap=999'));
 check(clipboard.includes('--- Trace ---'));check(clipboard.includes('discarded='));
@@ -398,3 +398,35 @@ s.diag.faultSaved=false;s.diag.checkpointPending=false;s.mode=0;s.operation=0;
 context.MT_EventFault(s,'draw','test fault');check(s.diag.checkpointPending);equal(writes,0);context.file_text_open_write=actualOpen;
 check(!src.includes('variable_struct_set(_owner, "anchor_add"'),'no native method write anywhere in package');
 console.log(`With I/O failure and receiver safety regressions: ${cases} simulated assertions passed`);
+
+// Sound is per verified operation, uses actual container sound keys, and is optional.
+reset(2);let sounds=[];s.soundFn=a=>sounds.push(a);s.soundRequests=0;s.soundErrors=0;
+maps.set(1,new Map([[45,454],[46,453]]));maps.set(2,new Map([[45,975],[46,974]]));
+s.mode=1;let sndA=set(1,0,0,make(201,4)),sndB=set(1,1,0,make(202,3));
+context.MT_Execute(s,sndA);context.MT_Execute(s,sndB);
+equal(sounds.length,2,'two stack moves request two sounds');equal(sounds[0],975);equal(sounds[1],975);equal(s.soundRequests,2);
+let sndFav=set(1,2,0,make(201,1,{favorite:true}));context.MT_Execute(s,sndFav);equal(sounds.length,2,'rejection does not play sound');
+context.MT_Execute(s,sndA);equal(sounds.length,2,'stale slot does not play sound');
+reset();s.mode=2;held=make(201,3);let sndCollect=set(1,0,1,make(201,2));context.MT_Execute(s,sndCollect);equal(sounds.length,3);equal(sounds.at(-1),454);equal(q(held),5);
+s.mode=3;context.MT_Execute(s,{c:1,i:1,j:1,item:undefined});equal(sounds.length,4);equal(sounds.at(-1),453);equal(q(held),4);
+reset();let sndWheel=set(1,0,0,make(201,5));set(1,0,1,make(201,3));context.MT_RunWheel(s,sndWheel,-1);equal(sounds.length,5);equal(q(at(1,0,0)),4);context.MT_RunWheel(s,{c:1,i:0,j:0,item:at(1,0,0)},1);equal(sounds.length,6);equal(q(at(1,0,0)),5);equal(total(201),8);
+s.soundFn=()=>{throw Error('audio failed');};context.MT_MoveFeedback(s,1,false);equal(s.soundErrors,1);equal(s.soundFn,undefined);check(!s.stopped,'audio failure does not stop inventory');
+
+// The native GUI may move the stack on first press before the tooltip is produced.
+reset(2);let beforeNative=set(2,0,0,make(201,6));let nextNative=set(2,1,0,make(202,2));s.mode=1;s.pressFrame=300;s.frame=301;s.pressX=60;s.pressY=30;s.snapshot=context.MT_Snapshot(s);
+set(2,0,0,undefined);let afterNative=set(1,0,0,beforeNative.item);s.queuedSlot=afterNative;s.hover={slot:afterNative,frame:300,x:60,y:30};
+check(context.MT_FirstNativeChanged(s,undefined));equal(s.queuedSlot,undefined);equal(s.firstSlot,undefined);equal(s.lastSlot,context.MT_SlotKey(afterNative));check(s.active);check(!s.pending);equal(q(at(1,0,0)),6);equal(total(201),6);
+context.MT_Observe(s,afterNative,60,30);equal(s.queuedSlot,undefined,'same stale tooltip is not transferred back');context.MT_Observe(s,nextNative,100,30);equal(s.queuedSlot.item,nextNative.item,'drag can continue after first native click');
+reset(2);let noNative=set(2,0,0,make(201,6));s.mode=1;s.pressFrame=400;s.frame=401;s.snapshot=context.MT_Snapshot(s);s.queuedSlot=noNative;check(!context.MT_FirstNativeChanged(s,undefined));equal(s.queuedSlot,noNative,'unchanged native state retains mod dispatch');
+s.frame=402;set(2,0,0,undefined);check(!context.MT_FirstNativeChanged(s,undefined),'guard applies only to first frame');
+
+// Direction is sampled once, not lost when the tooltip queue is not refreshed.
+reset();let wheelA=set(1,0,0,make(201,5));let wheelB=set(1,1,0,make(202,2));s.frame=500;s.wheelOwnedFrame=500;s.wheelX=60;s.wheelY=30;s.wheelCandidate=wheelA;
+equal(context.MT_WheelTarget(s,undefined,60,30),wheelA,'unchanged verified wheel candidate survives missing tooltip');equal(context.MT_WheelTarget(s,wheelB,60,30),undefined,'conflicting candidate rejected');equal(context.MT_WheelTarget(s,undefined,70,30),undefined,'moving cursor rejects prior candidate');
+set(1,0,0,undefined);equal(context.MT_WheelTarget(s,undefined,60,30),undefined,'changed item rejects prior candidate');
+context.mouse_wheel_up=()=>true;context.mouse_wheel_down=()=>false;context.MT_CaptureWheel(s);equal(s.rawWheel,1);check(s.rawWheelUp);check(!s.rawWheelDown);
+context.mouse_wheel_up=()=>false;context.mouse_wheel_down=()=>true;context.MT_CaptureWheel(s);equal(s.rawWheel,-1);check(!s.rawWheelUp);check(s.rawWheelDown);
+context.mouse_wheel_up=()=>true;context.MT_CaptureWheel(s);equal(s.rawWheel,0,'conflicting raw pulses are not reinterpreted');
+context.mouse_wheel_up=()=>false;context.mouse_wheel_down=()=>false;context.MT_CaptureWheel(s);equal(s.rawWheel,0);
+context.MT_Reset(s);equal(s.wheelCandidate,undefined);
+console.log(`With per-operation feedback, first-click and wheel regressions: ${cases} simulated assertions passed`);
